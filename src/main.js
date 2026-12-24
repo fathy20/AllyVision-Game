@@ -400,5 +400,11 @@ $('#chapters').innerHTML = NAMES.map((n, i) => `<li><button data-c="${i + 1}"><s
 const start = (n) => { A.startAudio(); if (TOUCH && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); A.sfx.ui(); go(n); cv.focus(); };
 $('#chapters').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) start(+b.dataset.c); });
 $('#play').onclick = $('#again').onclick = () => start(1); $('#menu').onclick = () => go(0);
+$('#hear').onclick = async () => {
+  A.startAudio(); const box = $('#heard'); box.textContent = '…'; let spoke = true; try { await A.speak(['Hello Adam. I am Ally.']); } catch { spoke = false; }
+  await new Promise((r) => setTimeout(r, 500)); const on = A.audioState() === 'running' && spoke;
+  box.innerHTML = on ? 'Ally is speaking now. Nothing? Turn up the media volume and check Bluetooth.<br><span lang="ar" dir="rtl">آلي بتتكلم دلوقتي. مش سامع؟ علّي صوت الميديا، واتأكد إن البلوتوث مش موصّل بسماعة.</span>'
+    : `This browser is blocking sound (${A.audioState()}${spoke ? '' : ', voice'}). Open the link in Chrome or Safari.<br><span lang="ar" dir="rtl">المتصفح ده مانع الصوت. افتح اللينك في Chrome أو Safari.</span>`;
+};
 window.__av = { G, pl, cam, tac, go, tick, render, U, keys, press, feed, device, adam, joy, setTouch() { TOUCH = true; touchUi(); resize(); }, get clock() { return clock; }, get waits() { return waits.size; }, renderer, get quality() { return quality; } };
 go(0); requestAnimationFrame(loop);

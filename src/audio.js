@@ -3,9 +3,26 @@ import { VOICES } from './voices.js';
 let ac, out, noiseBuf, amb, padGain; const engines = [];
 export const sound = { muted: false };
 
+// iPhones mute web games while the ring switch is on silent, unless the page says it plays media.
+const APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); let keeper;
+function claimSpeaker() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older iPhone */ }
+  if (!APPLE) return;
+  if (!keeper) { // a silent looping track keeps the media channel open on every iOS version
+    const n = 8000, b = new DataView(new ArrayBuffer(44 + n)), str = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); b.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); str(36, 'data'); b.setUint32(40, n, true); for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+    keeper = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); keeper.loop = true; keeper.setAttribute('playsinline', '');
+  }
+  if (keeper.paused) keeper.play().catch(() => {});
+}
+/** Phones start, or later put, the sound engine to sleep. Any touch wakes it. */
+function wake() { if (!ac || ac.state === 'running') return; claimSpeaker(); ac.resume().catch(() => {}); }
+for (const e of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(e, wake, { capture: true, passive: true });
+export const audioState = () => (ac ? ac.state : 'none');
+
 export function startAudio() {
-  if (ac) { ac.resume(); return; }
-  ac = new (window.AudioContext || window.webkitAudioContext)();
+  claimSpeaker(); if (ac) { ac.resume(); return; }
+  ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
   out = ac.createDynamicsCompressor(); const master = ac.createGain(); master.gain.value = 0.8; out.connect(master).connect(ac.destination); sound.master = master;
   noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   amb = ac.createGain(); amb.gain.value = 0; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; loop().connect(f).connect(amb).connect(out);
@@ -61,4 +78,4 @@ export async function speak(parts) {
 }
 export function mute(m) { sound.muted = m; if (ac) sound.master.gain.value = m ? 0 : 0.8; }
 // Phones pause sound when the game goes to the background.
-document.addEventListener('visibilitychange', () => { if (!document.hidden) ac?.resume(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
