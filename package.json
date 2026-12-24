@@ -1,0 +1,15 @@
+{
+  "name": "allyvision-game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A 3D browser game about a blind man's day before and after AllyVision",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --serve"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}

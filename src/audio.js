@@ -1,0 +1,59 @@
+// All sound is synthesised, so the game needs no audio files.
+let ac, out, noiseBuf, amb, padGain; const engines = [];
+export const sound = { muted: false };
+
+export function startAudio() {
+  if (ac) { ac.resume(); return; }
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  out = ac.createDynamicsCompressor(); const master = ac.createGain(); master.gain.value = 0.8; out.connect(master).connect(ac.destination); sound.master = master;
+  noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  amb = ac.createGain(); amb.gain.value = 0; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; loop().connect(f).connect(amb).connect(out);
+  padGain = ac.createGain(); padGain.gain.value = 0; padGain.connect(out);
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.connect(padGain);
+  const voices = [0, 1, 2, 3].map((i) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = i % 2 ? 'triangle' : 'sawtooth'; o.detune.value = i * 4 - 6; g.gain.value = i % 2 ? 0.1 : 0.03; o.connect(g).connect(lp); o.start(); return o; });
+  const chords = [[130.8, 196, 246.9, 329.6], [110, 164.8, 261.6, 329.6], [87.3, 174.6, 220, 329.6], [98, 196, 246.9, 293.7]]; let n = 0;
+  const change = () => { chords[n++ % 4].forEach((h, i) => voices[i].frequency.setTargetAtTime(h, ac.currentTime, 0.5)); }; change(); setInterval(change, 5200);
+}
+const loop = () => { const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(0, Math.random()); return s; };
+const ramp = (p, v, t = 0.4) => p.setTargetAtTime(v, ac.currentTime, t);
+
+function burst({ type = 'bandpass', f = 1000, q = 1, g = 0.3, d = 0.08, pan = 0 }) {
+  if (!ac) return; const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), a = ac.createGain(), p = ac.createStereoPanner();
+  s.buffer = noiseBuf; fl.type = type; fl.frequency.value = f; fl.Q.value = q; p.pan.value = pan; a.gain.setValueAtTime(g, ac.currentTime); a.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
+  s.connect(fl).connect(a).connect(p).connect(out); s.start(0, Math.random()); s.stop(ac.currentTime + d + 0.05);
+}
+function tone(f, d = 0.15, g = 0.15, type = 'sine', at = 0, to = 0) {
+  if (!ac) return; const t = ac.currentTime + at, o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+  a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + 0.008); a.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(a).connect(out); o.start(t); o.stop(t + d + 0.05);
+}
+export const sfx = {
+  tap: (pan = 0, big) => { burst({ f: 2600, q: 6, g: big ? 0.9 : 0.35, d: 0.05, pan }); burst({ f: 900, q: 4, g: big ? 0.5 : 0.16, d: 0.07, pan }); },
+  step: () => burst({ type: 'lowpass', f: 420, g: 0.16, d: 0.09 }),
+  thud: () => { tone(120, 0.28, 0.6, 'sine', 0, 45); burst({ type: 'lowpass', f: 700, g: 0.6, d: 0.14 }); },
+  ok: () => [523, 659, 784].forEach((f, i) => tone(f, 0.4, 0.11, 'triangle', i * 0.09)),
+  win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.6, 0.12, 'triangle', i * 0.1)),
+  power: () => { tone(180, 1.4, 0.14, 'sine', 0, 720); [523, 784, 1047].forEach((f, i) => tone(f, 0.9, 0.08, 'sine', 0.9 + i * 0.12)); },
+  click: (i = 0) => tone(320 + i * 70, 0.09, 0.16, 'square'), gate: () => tone(880, 0.12, 0.1, 'triangle'), hit: () => tone(150, 0.3, 0.25, 'sawtooth', 0, 60), ui: () => tone(660, 0.07, 0.06),
+};
+export const ambience = (street, pad) => { if (ac) { ramp(amb.gain, street, 0.8); ramp(padGain.gain, pad, 1.6); } };
+
+/** Engine noise placed in 3D around the listener. */
+export function cars(list, head, yaw) {
+  if (!ac) return; const l = ac.listener, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  if (l.positionX) { l.positionX.value = head.x; l.positionY.value = head.y; l.positionZ.value = head.z; l.forwardX.value = fx; l.forwardZ.value = fz; l.forwardY.value = 0; } else { l.setPosition(head.x, head.y, head.z); l.setOrientation(fx, 0, fz, 0, 1, 0); }
+  (list || []).forEach((c, i) => {
+    let e = engines[i];
+    if (!e) { const g = ac.createGain(), f = ac.createBiquadFilter(), p = ac.createPanner(); p.panningModel = 'HRTF'; p.refDistance = 2.5; p.rolloffFactor = 1.6; f.type = 'lowpass'; loop().connect(f).connect(g).connect(p).connect(out); e = engines[i] = { g, f, p }; }
+    e.p.positionX.value = c.x; e.p.positionY.value = 0.5; e.p.positionZ.value = c.z; e.g.gain.value = 0.12 + c.v * 0.075; e.f.frequency.value = 220 + c.v * 85;
+  });
+  if (!list) for (const e of engines) e.g.gain.value = 0;
+}
+
+let voice;
+/** Speaks English with a voice installed on this computer. */
+export function speak(text) {
+  if (sound.muted || !window.speechSynthesis) return; const S = speechSynthesis;
+  voice ||= S.getVoices().find((v) => v.lang.startsWith('en') && v.localService && /zira|aria|jenny|samantha/i.test(v.name)) || S.getVoices().find((v) => v.lang.startsWith('en') && v.localService);
+  if (!voice) return; S.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; u.rate = 1.08; u.volume = 0.9; S.speak(u);
+}
+export function mute(m) { sound.muted = m; if (ac) sound.master.gain.value = m ? 0 : 0.8; if (m && window.speechSynthesis) speechSynthesis.cancel(); }

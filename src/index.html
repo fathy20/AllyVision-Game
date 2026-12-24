@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AllyVision: A Day with Adam</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="Game view"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="hud">
+  <div id="goal"><span class="en"></span><span class="ar" lang="ar" dir="rtl"></span><span id="dist"></span></div>
+  <figure id="live"><canvas width="576" height="324"></canvas><figcaption><span>Live vision</span><span lang="ar" dir="rtl">الرؤية المباشرة</span></figcaption></figure>
+  <figure id="depth"><div></div><figcaption><span>Depth</span><span lang="ar" dir="rtl">العمق</span></figcaption></figure>
+  <figure id="matrix"><canvas width="624" height="330"></canvas><figcaption><span>Forehead matrix, 6 × 12</span><span lang="ar" dir="rtl">مصفوفة اللمس على الجبين</span></figcaption></figure>
+  <div id="sub" role="status"><p class="en"></p><p class="ar" lang="ar" dir="rtl"></p></div>
+  <ul id="keys"></ul>
+  <div id="bar"><i></i></div>
+</div>
+<div id="card"><p class="en"></p><p class="ar" lang="ar" dir="rtl"></p><small class="en2"></small><small class="ar2" lang="ar" dir="rtl"></small></div>
+<main id="title">
+  <h1>AllyVision</h1>
+  <p class="lead">A day with Adam, before and after.</p>
+  <p class="lead" lang="ar" dir="rtl">يوم مع آدم، قبل الجهاز وبعده.</p>
+  <button id="play"><span>Start</span><span lang="ar">ابدأ</span></button>
+  <ol id="chapters"></ol>
+  <p class="credit">SET497 Graduation Project 1. Supervised by Dr/ Islam Mohammed. allyvision.org</p>
+</main>
+<section id="result" hidden>
+  <h2><span>Before and after</span><span lang="ar" dir="rtl">قبل وبعد</span></h2>
+  <table>
+    <thead><tr><th></th><th scope="col">Before<br><span lang="ar">قبل</span></th><th scope="col">With AllyVision<br><span lang="ar">بالجهاز</span></th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Things Adam bumped into<br><span lang="ar" dir="rtl">مرات الخبط</span></th><td id="b1"></td><td id="a1"></td></tr>
+      <tr><th scope="row">Time to reach the bench<br><span lang="ar" dir="rtl">الوقت لحد الدكة</span></th><td id="b2"></td><td id="a2"></td></tr>
+    </tbody>
+  </table>
+  <p id="note"></p>
+  <div class="row"><button id="again"><span>Play again</span><span lang="ar">العب تاني</span></button><button id="menu" class="quiet"><span>Chapters</span><span lang="ar">الفصول</span></button></div>
+</section>
+<div id="fade"></div>
+<script>/*JS*/</script>
+</body>
+</html>
