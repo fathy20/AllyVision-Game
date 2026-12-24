@@ -92,7 +92,7 @@ function patch(m, kind) {
 
 const cache = new Map();
 export function mat(color, kind = 'neutral', o = {}) {
-  const key = o.map || o.alphaMap ? null : `${color}|${kind}|${JSON.stringify(o)}`;
+  const key = o.map || o.alphaMap || o.normalMap ? null : `${color}|${kind}|${JSON.stringify(o)}`;
   if (key && cache.has(key)) return cache.get(key);
   const { rough = 0.85, metal = 0, ...rest } = o;
   const m = patch(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...rest }), kind);

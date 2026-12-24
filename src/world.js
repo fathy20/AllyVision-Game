@@ -194,7 +194,7 @@ function painted(w, W, H, D, x, y, z, m) { w.mesh(metres(new THREE.BoxGeometry(W
 
 export function buildOffice() {
   const w = new World(); w.indoor = true; w.sky = 0xdfe6ec; w.range = 11;
-  const plaster = mat(0xe6e4de, 'wall', { ...surface('plaster_grey_04'), rough: 1 }), trim = mat(0x8a949e, 'wall'), oak = mat(0xb98b5a, 'neutral', { rough: 0.6 }), dark = mat(0x23272e, 'neutral', { rough: 0.5 }), metal = mat(0xaab2bb, 'hazard', { rough: 0.35, metal: 0.6 });
+  const plaster = mat(0xe9e8e3, 'wall', { normalMap: surface('plaster_grey_04').normalMap, rough: 0.92 }), trim = mat(0x8a949e, 'wall'), oak = mat(0xb98b5a, 'neutral', { rough: 0.6 }), dark = mat(0x23272e, 'neutral', { rough: 0.5 }), metal = mat(0xaab2bb, 'hazard', { rough: 0.35, metal: 0.6 });
   floor(w, -7, 7, 0.4, -30, 0xe8dccb);
   const wall = (x0, z0, x1, z1) => {
     const W = Math.abs(x1 - x0) + 0.14, D = Math.abs(z1 - z0) + 0.14, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
@@ -247,7 +247,7 @@ export function buildOffice() {
 
 export function buildHome(screenTexture) {
   const w = new World(); w.indoor = true; w.sky = 0xf0dcc0; w.range = 9;
-  const paint = mat(0xe3d3bd, 'wall', { ...surface('plaster_grey_04'), rough: 1 }), oak = mat(0xa87548, 'neutral', { rough: 0.6 }), cloth = mat(0x4a6a86, 'neutral', { rough: 1 }), dark = mat(0x17191d, 'neutral', { rough: 0.4 });
+  const paint = mat(0xe4d2b8, 'wall', { normalMap: surface('plaster_grey_04').normalMap, rough: 0.92 }), oak = mat(0xa87548, 'neutral', { rough: 0.6 }), cloth = mat(0x4a6a86, 'neutral', { rough: 1 }), dark = mat(0x17191d, 'neutral', { rough: 0.4 });
   floor(w, -4, 4, 1, -7, 0xd9c3a5);
   painted(w, 8, 3, 0.15, 0, 0, -7, paint); painted(w, 0.15, 3, 8, -4, 0, -3, paint); painted(w, 0.15, 3, 8, 4, 0, -3, paint);
   w.mesh(new THREE.PlaneGeometry(4, 3).rotateX(-Math.PI / 2), mat(0xb5524a, 'ground', { rough: 1 }), 0, 0.01, -3.7, 0, false);

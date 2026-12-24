@@ -62,7 +62,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: var(--ink)
 button { font: 600 18px var(--ui); color: #1a1202; background: var(--gold); border: 0; border-radius: 12px; padding: 13px 24px; min-height: 48px; display: inline-flex; gap: 14px; align-items: center; cursor: pointer; transition: background .15s, transform .1s; }
 button:hover { background: #ffcb69; } button:active { transform: translateY(1px); }
 button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
-#first { margin: 28px 0 14px; } #heard { font-size: 15px; line-height: 1.5; color: var(--gold); margin-bottom: 12px; max-width: 420px; } #heard:empty { display: none; }
+#first { margin: 28px 0 14px; } #heard { font-size: 15px; line-height: 1.5; color: var(--gold); margin-bottom: 12px; max-width: 420px; } #heard:empty { display: none; } #wait { display: none; font-size: 16px; color: var(--gold); margin-bottom: 14px; } .loading #wait { display: block; } .loading #first, .loading #chapters { opacity: .35; pointer-events: none; }
 .quiet, #chapters button { background: #1b2433; color: var(--ink); } .quiet:hover, #chapters button:hover { background: #2a3850; }
 #chapters { list-style: none; padding: 0; display: grid; gap: 6px; width: 100%; max-width: 360px; }
 #chapters button { width: 100%; justify-content: space-between; font-size: 16px; font-weight: 500; padding: 8px 16px; min-height: 42px; border-radius: 9px; }

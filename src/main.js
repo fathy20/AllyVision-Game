@@ -36,7 +36,7 @@ composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); compos
 const film = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uK: { value: 0 }, uT: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uK, uT; varying vec2 vUv; void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(.3, .59, .11));
-    vec3 g = mix(vec3(l), c, 1.1); g = mix(g, g*g*(3. - 2.*g), .28); g *= mix(vec3(.96, .99, 1.05), vec3(1.05, 1.01, .95), smoothstep(.15, .75, l)); vec2 p = vUv - .5; g *= 1. - dot(p, p)*.55; g += (fract(sin(dot(vUv*917. + uT, vec2(12.9898, 78.233)))*43758.5453) - .5)*.022; gl_FragColor = vec4(mix(c, g, uK), 1.); }`,
+    vec3 g = mix(vec3(l), c, 1.1); g = mix(g, g*g*(3. - 2.*g), .2); g *= mix(vec3(.96, .99, 1.05), vec3(1.05, 1.01, .95), smoothstep(.15, .75, l)); vec2 p = vUv - .5; g *= 1. - dot(p, p)*.42; g += (fract(sin(dot(vUv*917. + uT, vec2(12.9898, 78.233)))*43758.5453) - .5)*.022; gl_FragColor = vec4(mix(c, g, uK), 1.); }`,
 }); composer.addPass(film);
 let quality = Math.min(devicePixelRatio, 1.5);
 function resize() { const w = innerWidth || 1, h = innerHeight || 1; camera.aspect = w / h; camera.fov = clamp(THREE.MathUtils.radToDeg(Math.atan(Math.tan(0.42) / camera.aspect)) * 2, 58, 84); camera.updateProjectionMatrix(); renderer.setPixelRatio(quality); renderer.setSize(w, h, false); composer.setPixelRatio(quality); composer.setSize(w, h); }
@@ -220,12 +220,17 @@ function tag(i, x, y, z, l, d) {
   t.hidden = false; const h = `${l[0]}${d ? `<b>${d.toFixed(1)} m</b>` : ''}<span lang="ar">${l[1]}</span>`; if (t.h !== h) t.innerHTML = t.h = h;
   t.style.transform = `translate(${(pv.x * 0.5 + 0.5) * innerWidth}px,${(-pv.y * 0.5 + 0.5) * innerHeight}px) translate(-50%,-115%)`;
 }
+/** True when a wall stands between the headset and a point. */
+function hidden(x, y, z) {
+  const dx = x - head.x, dy = y - head.y, dz = z - head.z, d = Math.hypot(dx, dy, dz) || 1;
+  return G.world.col.some((k) => k.label[0] === 'Wall' && hit(k, head.x, head.y, head.z, dx / d, dy / d, dz / d) < d - 0.25);
+}
 /** Nearest recognised objects in front of the headset, one per kind. */
 function seen(max, find, reach = 6.5) {
   const yaw = feed.cam.rotation.y, s = Math.sin(yaw), c = Math.cos(yaw), kinds = new Set(), out = [];
   for (const k of G.world.col) {
     if (k.soft || k.unseen || k.off || k.label[0] === 'Wall' || (find && k.label !== find)) continue; const x = (k.x0 + k.x1) / 2, z = (k.z0 + k.z1) / 2, d = Math.hypot(clamp(pl.x, k.x0, k.x1) - pl.x, clamp(pl.z, k.z0, k.z1) - pl.z), a = (-(x - pl.x) * s - (z - pl.z) * c) / (Math.hypot(x - pl.x, z - pl.z) || 1);
-    if (d < reach && a > 0.55) out.push({ k, x, z, d, a });
+    if (d < reach && a > 0.55 && !hidden(x, Math.min(k.y1, 1.6), z)) out.push({ k, x, z, d, a });
   }
   return out.sort((p, q) => (find ? q.a - p.a : p.d - q.d)).filter((o) => !kinds.has(o.k.label[0]) && kinds.add(o.k.label[0])).slice(0, max);
 }
@@ -425,4 +430,4 @@ $('#hear').onclick = async () => {
     : `This browser is blocking sound (${A.audioState()}${spoke ? '' : ', voice'}). Open the link in Chrome or Safari.<br><span lang="ar" dir="rtl">المتصفح ده مانع الصوت. افتح اللينك في Chrome أو Safari.</span>`;
 };
 window.__av = { G, pl, cam, tac, go, tick, render, U, keys, press, feed, device, adam, joy, setTouch() { TOUCH = true; touchUi(); resize(); }, get clock() { return clock; }, get waits() { return waits.size; }, renderer, get quality() { return quality; } };
-go(0); requestAnimationFrame(loop);
+go(0); document.body.classList.remove('loading'); requestAnimationFrame(loop);

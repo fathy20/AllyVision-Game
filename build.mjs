@@ -18,8 +18,9 @@ async function make() {
 // --serve previews changes without touching the finished file.
 if (!process.argv.includes('--serve')) {
   const out = await make();
-  await writeFile('AllyVision.html', out);
-  console.log(`AllyVision.html ${(out.length / 1024).toFixed(0)} KB`);
+  const file = process.argv[2] ?? 'AllyVision.html';
+  await writeFile(file, out);
+  console.log(`${file} ${(out.length / 1024).toFixed(0)} KB`);
 } else {
   createServer(async (_req, res) => {
     try {

@@ -116,7 +116,7 @@ export function makeHuman(k, { self = false, cane = false } = {}) {
       root.worldToLocal(by.R_Finger2.getWorldPosition(b)); b.x -= 0.022; d.copy(b).sub(tip).normalize(); stick.position.copy(tip); stick.quaternion.setFromUnitVectors(UP, d);
     }
     for (const i of [0, 1]) if (want[i]?.on) { reach(i, body.localToWorld(e.copy(want[i])).clone()); if (want[i].grip) { orient(i, want[i].grip.clone().normalize().applyQuaternion(ry), V(i ? -1 : 1, 0, 0).applyQuaternion(ry)); curl(i, 0.4); } else curl(i, 0.5); want[i].on = false; }
-    P.talkFor -= dt; const say = P.talkFor > 0 ? 1 : 0, s1 = Math.abs(Math.sin(clock * 8.3)) * say, s2 = Math.max(0, Math.sin(clock * 5.1 + 1)) * say; morph('aa', s1 * 0.55); morph('oh', s2 * 0.5); morph('ee', Math.max(0, Math.sin(clock * 6.7 + 2)) * 0.45 * say); morph('pp', Math.max(0, Math.sin(clock * 9.7)) ** 6 * 0.7 * say);
+    P.talkFor -= dt; const say = P.talkFor > 0 ? 1 : 0, s1 = Math.abs(Math.sin(clock * 8.3)) * say, s2 = Math.max(0, Math.sin(clock * 5.1 + 1)) * say; morph('aa', s1 * 0.36); morph('oh', s2 * 0.4); morph('ee', Math.max(0, Math.sin(clock * 6.7 + 2)) * 0.45 * say); morph('pp', Math.max(0, Math.sin(clock * 9.7)) ** 6 * 0.7 * say);
     const blink = self ? P.eyes : clock % 4.1 < 0.13 ? 1 : 0; morph('blinkL', blink); morph('blinkR', blink); root.updateMatrixWorld(true);
   };
   P.walk(0.5, 0); P.pose(0); return P;
