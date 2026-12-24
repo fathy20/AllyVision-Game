@@ -47,7 +47,7 @@ function shape(k, i) {
   g.userData.keep = true; return (shapes[id] = g);
 }
 
-const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), a = V(), b = V(), c = V(), d = V(), e = V(), n = V(), t2 = V(), m4 = new THREE.Matrix4(), UP = V(0, 1, 0);
+const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), a = V(), b = V(), c = V(), d = V(), t2 = V(), m4 = new THREE.Matrix4(), UP = V(0, 1, 0);
 
 /** Stands facing -z with feet at y = 0, in metres. */
 export function makeHuman(k, { self = false, cane = false } = {}) {
@@ -72,50 +72,81 @@ export function makeHuman(k, { self = false, cane = false } = {}) {
     stick.add(part(new THREE.CylinderGeometry(0.0085, 0.0075, 0.84, 14), mat(0xf4f6f8, kind, { rough: 0.3 }), 0.62), part(new THREE.CylinderGeometry(0.0085, 0.0085, 0.2, 14), mat(0xc8232e, kind, { rough: 0.35 }), 0.11), part(new THREE.SphereGeometry(0.019, 16, 12), mat(0xf4f6f8, kind, { rough: 0.35 }), 0.012), part(new THREE.CapsuleGeometry(0.0145, 0.2, 6, 14), mat(0x141518, kind, { rough: 0.8 }), 1.12)); root.add(stick);
   }
 
-  const P = { root, body, rig, head, stick, skull, look: { x: 0, y: 0 }, bones: by, talkFor: 0, eyes: self ? 1 : 0, sitting: 0, busy: false }, want = [null, null], tip = V(), grips = [];
-  const turn = (bone, axis, angle) => { bone.parent.getWorldQuaternion(q2); bone.getWorldQuaternion(q1); q1.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, angle)); bone.quaternion.copy(q2.invert().multiply(q1)); bone.updateMatrixWorld(true); };
-  const swing = (bone, from, to) => { bone.parent.getWorldQuaternion(q2); bone.getWorldQuaternion(q1); q1.premultiply(new THREE.Quaternion().setFromUnitVectors(from, to)); bone.quaternion.copy(q2.invert().multiply(q1)); bone.updateMatrixWorld(true); };
-  /** Two-bone reach in world space: i 0 left, 1 right. */
-  function reach(i, target) {
-    const s = i ? 'R_' : 'L_', U = by[s + 'UpperArm'], F = by[s + 'Forearm'], H = by[s + 'Hand']; U.getWorldPosition(a); F.getWorldPosition(b); H.getWorldPosition(c); const l1 = a.distanceTo(b), l2 = b.distanceTo(c);
-    d.copy(target).sub(a); const len = clamp(d.length(), 0.08, l1 + l2 - 0.006), x = (l1 * l1 - l2 * l2 + len * len) / (2 * len), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)); d.normalize();
-    n.set(i ? 0.55 : -0.55, -1, 0.45).applyQuaternion(root.getWorldQuaternion(q1)); n.addScaledVector(d, -n.dot(d)).normalize(); e.copy(a).addScaledVector(d, x).addScaledVector(n, h);
-    swing(U, t2.copy(b).sub(a).normalize(), n.copy(e).sub(a).normalize()); F.getWorldPosition(b); H.getWorldPosition(c); e.copy(target); swing(F, t2.copy(c).sub(b).normalize(), n.copy(e).sub(b).normalize());
-  }
-  /** Turns the palm: `fingers` is where they point, `inward` where the palm faces (world space). */
-  const mx = new THREE.Matrix4(), my = new THREE.Matrix4(), side = V(), palm = V();
-  const frame = (m, f, p) => { side.crossVectors(p, f).normalize(); return m.makeBasis(f, side, t2.crossVectors(f, side)); };
-  function orient(i, fingers, inward) {
-    const s = i ? 'R_' : 'L_', H = by[s + 'Hand']; H.getWorldPosition(a); by[s + 'Finger2'].getWorldPosition(b).sub(a).normalize(); by[s + 'Finger1'].getWorldPosition(c); by[s + 'Finger4'].getWorldPosition(d); c.sub(d);
-    palm.crossVectors(i ? c : b, i ? b : c).normalize(); frame(mx, b, palm); d.copy(inward).addScaledVector(fingers, -inward.dot(fingers)).normalize(); frame(my, fingers, d);
-    q1.setFromRotationMatrix(my.multiply(mx.invert())); H.getWorldQuaternion(q2); q1.multiply(q2); H.parent.getWorldQuaternion(q2); H.quaternion.copy(q2.invert().multiply(q1)); H.updateMatrixWorld(true);
-  }
-  const curl = (i, k1, first = 1) => { const s = i ? 'R_Finger' : 'L_Finger'; for (let j = first; j < 5; j++) for (const x of ['', '1', '2']) { const o = by[`${s}${j}${x}`]; if (o) o.quaternion.multiply(q1.setFromAxisAngle(t2.set(0, 0, 1), -k1 * (x ? 0.95 : 0.75))); } };
+  const P = { root, body, rig, head, stick, skull, look: { x: 0, y: 0 }, bones: by, talkFor: 0, eyes: self ? 1 : 0, sitting: 0, busy: false, joints: [] }, want = [null, null], tip = V(), grips = [];
+  const quat = () => new THREE.Quaternion(), DEG = Math.PI / 180, spin = (bone, axis, angle) => { const pw = bone.parent.getWorldQuaternion(quat()), bw = bone.getWorldQuaternion(quat()).premultiply(quat().setFromAxisAngle(axis, angle)); bone.quaternion.copy(pw.invert().multiply(bw)); bone.updateMatrixWorld(true); };
+  const basis = (x, y) => { const z = V().crossVectors(x, y).normalize(); return quat().setFromRotationMatrix(m4.makeBasis(x, V().crossVectors(z, x), z)); };
 
-  /** Something held in the hand (0 left, 1 right), in metres. */
-  P.grip = (i) => { if (!grips[i]) { const g = new THREE.Group(); g.scale.setScalar(100); g.position.set(9, 0, 0); by[i ? 'R_Hand' : 'L_Hand'].add(g); grips[i] = g; } return grips[i]; };
-  /** Hand i (0 left, 1 right) to a point in body space; `grip` is where the fingers point, palms facing each other. */
-  P.handTo = (i, v, grip) => { want[i] = (want[i] || V()).copy(v); want[i].on = true; want[i].grip = grip; };
+  // Arms. Measured on the recorded movement: every arm bone runs along its own x axis; the elbow is a pure hinge
+  // that folds about -z; finger joints fold about +z; the palm faces the hand's own +y.
+  const ARMS = ['L_', 'R_'].map((k1) => ({ clav: by[k1 + 'Clavicle'], upper: by[k1 + 'UpperArm'], fore: by[k1 + 'Forearm'], hand: by[k1 + 'Hand'], fingers: [0, 1, 2, 3, 4].map((f1) => ['', '1', '2'].map((x) => by[`${k1}Finger${f1}${x}`])) }));
+  const LIMITS = { elbow: 148 * DEG, bend: [-60 * DEG, 65 * DEG], tilt: [-22 * DEG, 32 * DEG], roll: 82 * DEG, rest: [-64 * DEG, 56 * DEG] }, PALM = 0.096; // wrist to knuckles
+  const GRIPS = { // degrees for knuckle, middle and tip joints of index, middle, ring and little finger, then the thumb
+    hold: [[14, 22, 12], [16, 24, 14], [18, 28, 16], [20, 32, 18], [6, 14, 22]], stick: [[10, 22, 12], [48, 78, 38], [54, 82, 40], [58, 84, 40], [16, 24, 34]],
+    cup: [[26, 44, 22], [28, 46, 24], [30, 48, 26], [32, 50, 28], [10, 16, 18]], pad: [[30, 52, 30], [36, 58, 32], [38, 60, 34], [40, 60, 34], [14, 20, 26]],
+  };
+  /**
+   * Places a hand like a person would: i 0 left, 1 right. `at` is where the knuckles go, `fingers` where they point
+   * and `palm` where the palm faces, all in world space. w blends from the recorded pose (0) to this one (1).
+   */
+  function place(i, at, fingers, palm, grip, w) {
+    const { clav, upper, fore, hand } = ARMS[i], chain = [clav, upper, fore, hand, ...ARMS[i].fingers.flat()], from = chain.map((o) => o.quaternion.clone()), ry = root.getWorldQuaternion(quat());
+    const out = V(i ? 1 : -1, 0, 0).applyQuaternion(ry), ahead = V(0, 0, -1).applyQuaternion(ry), wrist = V().copy(at).addScaledVector(fingers, -PALM), S = V(), E = V(), dir = V(), x = V(), y = V(), f1 = V();
+    const l1 = upper.getWorldPosition(S).distanceTo(fore.getWorldPosition(E)), l2 = E.distanceTo(hand.getWorldPosition(V()));
+    for (let pass = 0; pass < 2; pass++) {
+      upper.getWorldPosition(S); dir.copy(wrist).sub(S); const len = clamp(dir.length(), 0.13, l1 + l2 - 0.004); dir.normalize();
+      // Hands low: elbow hangs down beside the ribs. Hands at the head: elbow comes forward and out, never behind the back.
+      const h = clamp((wrist.y - S.y + 0.26) / 0.44, 0, 1), up = h * h * (3 - 2 * h), pole = V().addScaledVector(out, 0.34 + 0.4 * up).addScaledVector(UP, -1 + 0.62 * up).addScaledVector(ahead, -0.4 + 1.12 * up);
+      pole.addScaledVector(dir, -pole.dot(dir)).normalize(); const along = (l1 * l1 - l2 * l2 + len * len) / (2 * len); E.copy(S).addScaledVector(dir, along).addScaledVector(pole, Math.sqrt(Math.max(0, l1 * l1 - along * along)));
+      if (pass) { x.copy(E).sub(S).normalize(); f1.copy(S).addScaledVector(dir, len).sub(E).normalize(); break; }
+      // The collarbone lifts and comes forward with the upper arm
+      const raised = Math.acos(clamp(-(E.y - S.y) / l1, -1, 1)), forward = clamp(E.clone().sub(S).dot(ahead) / l1, 0, 1); spin(clav, V().crossVectors(out, UP), clamp((raised - 35 * DEG) * 0.3, 0, 26 * DEG)); spin(clav, V().crossVectors(out, ahead), forward * 12 * DEG);
+    }
+    y.copy(f1).addScaledVector(x, -f1.dot(x)); if (y.lengthSq() < 1e-5) y.copy(ahead).addScaledVector(x, -ahead.dot(x)); y.normalize().negate();
+    upper.quaternion.copy(clav.getWorldQuaternion(quat()).invert().multiply(basis(x, y))); fore.quaternion.setFromAxisAngle(V(0, 0, 1), -Math.min(LIMITS.elbow, Math.acos(clamp(x.dot(f1), -1, 1)))); clav.updateMatrixWorld(true);
+    const e1 = new THREE.Euler().setFromQuaternion(fore.getWorldQuaternion(quat()).invert().multiply(basis(fingers, palm)), 'XYZ'), roll = Math.atan2(Math.sin(e1.x - LIMITS.rest[i]), Math.cos(e1.x - LIMITS.rest[i]));
+    P.joints[i] = { elbow: -fore.quaternion.z, roll: roll / DEG, tilt: e1.y / DEG, bend: e1.z / DEG, elbowAhead: E.clone().sub(S).dot(ahead) };
+    e1.set(LIMITS.rest[i] + clamp(roll, -LIMITS.roll, LIMITS.roll), clamp(e1.y, ...LIMITS.tilt), clamp(e1.z, ...LIMITS.bend)); hand.quaternion.setFromEuler(e1);
+    if (grip) ARMS[i].fingers.forEach((j, n1) => { const g = GRIPS[grip][n1 ? n1 - 1 : 4]; j[0].quaternion.multiply(q1.setFromAxisAngle(t2.set(0, 0, 1), g[0] * DEG)); for (const k1 of [1, 2]) j[k1].quaternion.setFromAxisAngle(t2, g[k1] * DEG); });
+    if (w < 1) chain.forEach((o, n1) => o.quaternion.slerpQuaternions(from[n1], o.quaternion.clone(), w)); clav.updateMatrixWorld(true);
+  }
+  /** The middle of a closed hand, where a stick runs through it. */
+  const ring = (i, o) => { const m = ARMS[i].fingers[2]; m[0].getWorldPosition(o).add(m[1].getWorldPosition(c)).add(m[2].getWorldPosition(d)); return o.multiplyScalar(1 / 3); };
+  /** Turns the head. The collarbones hang from the neck bone, so they are turned back to keep the shoulders still. */
+  function lookAround(ry) {
+    const neck = by.Neck, old = neck.quaternion.clone(), right = V(1, 0, 0).applyQuaternion(ry); spin(neck, UP, P.look.y * 0.35); right.applyAxisAngle(UP, P.look.y * 0.35); spin(neck, right, P.look.x * 0.4);
+    const back = old.invert().multiply(neck.quaternion).invert(); for (const { clav } of ARMS) { clav.position.copy(clav.userData.home).applyQuaternion(back); clav.quaternion.premultiply(back); }
+    spin(by.Head, UP, P.look.y * 0.65); right.applyAxisAngle(UP, P.look.y * 0.65); spin(by.Head, right, P.look.x * 0.6);
+  }
+  for (const { clav } of ARMS) clav.userData.home = clav.position.clone();
+  // Hands, neck and head are posed on top of the recording, so its own values are put back before every step
+  const posed = [by.Neck, by.Head, ...ARMS.flatMap((o) => [o.clav, o.upper, o.fore, o.hand, ...o.fingers.flat()])], recorded = posed.map((o) => o.quaternion.clone());
+
+  /** A place in the palm for something held (0 left, 1 right), in metres: x along the fingers, y out of the palm. */
+  P.grip = (i) => { if (!grips[i]) { const g = new THREE.Group(); g.scale.setScalar(100); ARMS[i].hand.add(g); grips[i] = g; } return grips[i]; };
+  /** Hand i (0 left, 1 right): knuckles at v, fingers along `fingers`, both in body space. Palms face each other unless given. */
+  P.handTo = (i, v, fingers, grip = 'hold', w = 1, palm = null) => { want[i] = { at: v.clone(), fingers: fingers.clone().normalize(), grip, w, palm: palm ? palm.clone() : V(i ? -1 : 1, 0, 0) }; };
   P.headAt = (out) => { root.updateMatrixWorld(true); return body.worldToLocal(head.getWorldPosition(out)); };
   P.talk = (s) => { P.talkFor = s; };
   let phase = 0, clock = Math.random() * 9;
   P.walk = (dt, speed) => {
     const go = P.sitting > 0 ? 0 : clamp(speed / 0.7, 0, 1), k1 = 1 - Math.exp(-dt * 9), to = { idle: (1 - go) * (P.sitting > 0 ? 0 : 1), walk: go, sit: P.sitting > 0 ? 1 : 0 }; clock += dt;
     for (const x in act) { weight[x] += (to[x] - weight[x]) * (dt > 0.3 ? 1 : k1); act[x].setEffectiveWeight(weight[x]); }
-    if (act.walk) act.walk.setEffectiveTimeScale(Math.max(0.6, speed / (set.walk.speed || 1.2))); mixer.update(dt); P.sitting = Math.max(0, P.sitting - 1);
+    if (act.walk) act.walk.setEffectiveTimeScale(Math.max(0.6, speed / (set.walk.speed || 1.2))); posed.forEach((o, n1) => o.quaternion.copy(recorded[n1])); mixer.update(dt); posed.forEach((o, n1) => recorded[n1].copy(o.quaternion)); P.sitting = Math.max(0, P.sitting - 1);
     let px = 0, py = 0, pz = 0, sum = 0; for (const x in act) { const s = set[x], i = Math.min(s.n - 1, Math.floor(act[x].time * s.fps)) * 3, v = weight[x]; px += s.pos[i] * v; py += s.pos[i + 1] * v; pz += s.pos[i + 2] * v; sum += v; } if (sum > 0.01) by.Bip01 ? by.Bip01.position.set(px / sum, py / sum, pz / sum) : bones[0].position.set(px / sum, py / sum, pz / sum);
     if (act.walk) phase = (act.walk.time / set.walk.clip.duration) * Math.PI * 2; if (!self) P.pose(dt);
   };
   P.sit = () => { P.sitting = 2; if (stick) stick.visible = false; if (!self) P.walk(1 / 60, 0); };
   /** Last step of a frame: head, hands and face on top of the recorded movement. */
   P.pose = (dt = 0) => {
-    root.updateMatrixWorld(true); const ry = root.getWorldQuaternion(new THREE.Quaternion()), right = V(1, 0, 0).applyQuaternion(ry);
-    if (P.look.y || P.look.x) { turn(by.Neck, UP, P.look.y * 0.4); turn(by.Head, UP, P.look.y * 0.6); right.applyAxisAngle(UP, P.look.y); turn(by.Neck, right, P.look.x * 0.4); turn(by.Head, right, P.look.x * 0.6); }
-    if (stick?.visible && !want[1]?.on) {
-      const sway = Math.sin(phase) * 0.42 * weight.walk; tip.set(sway + 0.08, 0.02, -1.12 + Math.abs(sway) * 0.18); const wrist = V(0.21, 1.0, -0.24), dir = tip.clone().sub(wrist).normalize(); reach(1, root.localToWorld(wrist.clone())); orient(1, dir.clone().applyQuaternion(ry), V(-1, -0.25, 0).applyQuaternion(ry)); curl(1, 1.05, 2); curl(1, 0.35); root.updateMatrixWorld(true);
-      root.worldToLocal(by.R_Finger2.getWorldPosition(b)); b.x -= 0.022; d.copy(b).sub(tip).normalize(); stick.position.copy(tip); stick.quaternion.setFromUnitVectors(UP, d);
+    posed.forEach((o, n1) => o.quaternion.copy(recorded[n1])); for (const { clav } of ARMS) clav.position.copy(clav.userData.home); root.updateMatrixWorld(true); const ry = root.getWorldQuaternion(quat());
+    if (P.look.y || P.look.x) lookAround(ry);
+    if (stick?.visible && !want[1]) {
+      const sway = Math.sin(phase) * 0.42 * weight.walk; tip.set(sway + 0.08, 0.02, -1.14 + Math.abs(sway) * 0.18); const knuckles = V(0.2 + sway * 0.05, 0.965, -0.31), shaft = tip.clone().sub(knuckles).normalize();
+      // The hand lies along the shaft with the index finger pointing down it, palm in, as cane users are taught
+      place(1, root.localToWorld(knuckles.clone()), shaft.clone().add(V(0, 0.42, -0.3)).normalize().applyQuaternion(ry), V(-1, -0.12, 0).applyQuaternion(ry), 'stick', 1);
+      root.worldToLocal(ring(1, b)); d.copy(b).sub(tip).normalize(); stick.position.copy(tip); stick.quaternion.setFromUnitVectors(UP, d);
     }
-    for (const i of [0, 1]) if (want[i]?.on) { reach(i, body.localToWorld(e.copy(want[i])).clone()); if (want[i].grip) { orient(i, want[i].grip.clone().normalize().applyQuaternion(ry), V(i ? -1 : 1, 0, 0).applyQuaternion(ry)); curl(i, 0.4); } else curl(i, 0.5); want[i].on = false; }
+    for (const i of [0, 1]) if (want[i]) { const o = want[i]; place(i, body.localToWorld(o.at), o.fingers.applyQuaternion(ry), o.palm.applyQuaternion(ry), o.grip, o.w); want[i] = null; }
     P.talkFor -= dt; const say = P.talkFor > 0 ? 1 : 0, s1 = Math.abs(Math.sin(clock * 8.3)) * say, s2 = Math.max(0, Math.sin(clock * 5.1 + 1)) * say; morph('aa', s1 * 0.36); morph('oh', s2 * 0.4); morph('ee', Math.max(0, Math.sin(clock * 6.7 + 2)) * 0.45 * say); morph('pp', Math.max(0, Math.sin(clock * 9.7)) ** 6 * 0.7 * say);
     const blink = self ? P.eyes : clock % 4.1 < 0.13 ? 1 : 0; morph('blinkL', blink); morph('blinkR', blink); root.updateMatrixWorld(true);
   };

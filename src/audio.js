@@ -18,7 +18,6 @@ function claimSpeaker() {
 /** Phones start, or later put, the sound engine to sleep. Any touch wakes it. */
 function wake() { if (!ac || ac.state === 'running') return; claimSpeaker(); ac.resume().catch(() => {}); }
 for (const e of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(e, wake, { capture: true, passive: true });
-export const audioState = () => (ac ? ac.state : 'none');
 
 export function startAudio() {
   claimSpeaker(); if (ac) { ac.resume(); return; }
