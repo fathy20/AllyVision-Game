@@ -6,6 +6,7 @@ export const U = {
   uTime: { value: 0 },
   uMode: { value: 0 },            // 0 = cane and hearing only, 1 = AllyVision on
   uSight: { value: 0 },           // 0 = what Adam perceives, 1 = what is really there
+  uScan: { value: 1 },             // the headset's sweep over the real street, off for its own camera picture
   uRange: { value: 15 },
   uHead: { value: new THREE.Vector3() },
   uDir: { value: new THREE.Vector3(0, 0, -1) },
@@ -27,7 +28,7 @@ const KIND = {
 };
 
 const FRAG_HEAD = /* glsl */`
-uniform float uTime, uMode, uSight, uRange, uSelf;
+uniform float uTime, uMode, uSight, uRange, uSelf, uScan;
 uniform vec3 uHead, uDir, uKind;
 uniform vec4 uPulse[6];
 uniform vec2 uPulseP[6];
@@ -61,7 +62,10 @@ vec3 perceive(vec3 lit){
   float scan = exp(-pow((dist - fract(uTime*.32)*uRange*1.15)*1.1, 2.));
   vec3 dev = uKind*(dots*(1.35 + 2.8*scan) + .05 + rim*.22)*cone*fall;
   vec3 touch = mix(vec3(.62,.7,.82), uKind, .3)*ring*(.12 + dots*1.1);
-  return mix(touch + dev*uMode, lit, uSight);
+  // In daylight the headset still sweeps the street: a thin wave of dots, warmer on obstacles
+  float hot = step(.9, uKind.r);
+  vec3 sweep = uKind*dots*cone*fall*uMode*uScan*(scan*(1.1 + .9*hot) + .22*hot*(1. - smoothstep(1.5, 5., dist)));
+  return mix(touch + dev*uMode, lit + sweep, uSight);
 }
 `;
 

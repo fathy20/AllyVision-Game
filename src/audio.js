@@ -71,10 +71,11 @@ const clips = new Map(); let turn = 0, talking = [];
 const clip = (text) => { if (!clips.has(text)) clips.set(text, ac.decodeAudioData(Uint8Array.from(atob(VOICES[text]), (c) => c.charCodeAt(0)).buffer)); return clips.get(text); };
 /** Stops Ally mid-sentence. */
 export function hush() { turn++; for (const s of talking) try { s.stop(); } catch { /* already finished */ } talking = []; }
-/** Ally speaks. The voice is recorded, because phone browsers often refuse to read text aloud. */
+/** Plays recorded sentences one after another and returns how long they last. */
 export async function speak(parts) {
-  hush(); const mine = turn; if (!ac) return; const buffers = await Promise.all(parts.filter((t) => VOICES[t]).map(clip)); if (mine !== turn) return;
+  hush(); const mine = turn; if (!ac) return 0; const buffers = await Promise.all(parts.filter((t) => VOICES[t]).map(clip)); if (mine !== turn) return 0;
   let t = ac.currentTime + 0.02; for (const b of buffers) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = 1.15; s.connect(g).connect(out); s.start(t); t += b.duration; talking.push(s); }
+  return buffers.reduce((n, b) => n + b.duration, 0);
 }
 export function mute(m) { sound.muted = m; if (ac) sound.master.gain.value = m ? 0 : 0.8; }
 // Phones pause sound when the game goes to the background.

@@ -120,7 +120,7 @@ body.touch #hud.arcade #sub { left: 64%; width: 34vw; }
 
 @media (orientation: portrait) {
   body.touch #goal { max-width: calc(100vw - 100px); }
-  body.touch #hud:not(.arcade):not(.pipe) #live, body.touch #hud:not(.arcade):not(.pipe) #matrix { top: calc(92px + env(safe-area-inset-top, 0px)); width: calc(50vw - 21px); }
+  body.touch #hud:not(.arcade):not(.pipe) #live, body.touch #hud:not(.arcade):not(.pipe) #matrix { top: calc(102px + env(safe-area-inset-top, 0px)); width: calc(50vw - 21px); }
   body.touch #hud:not(.pipe) #live { right: auto; left: 16px; } body.touch #hud:not(.pipe):not(.arcade) #matrix { right: 16px; }
   body.touch #hud #sub { width: calc(100vw - 32px); bottom: calc(222px + env(safe-area-inset-bottom, 0px)); }
   body.touch #hud.still #sub { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }

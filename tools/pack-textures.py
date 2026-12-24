@@ -23,7 +23,10 @@ for name, folder, big in (("adam", "Male_Adult_03", 2048), ("salma", "Female_Adu
             total += save(Image.fromarray((np.clip(0.92 - 0.75 * s, 0.25, 1) * 255).astype(np.uint8)).convert("RGB"), out + "_r.webp", 512, 80)
 for f in sorted(glob.glob("raw/surfaces/*_color.jpg")):
     n = os.path.basename(f)[:-10]
-    total += save(Image.open(f).convert("RGB"), f"assets/surfaces/{n}.webp", 1024, 72)
+    c = np.asarray(Image.open(f).convert("RGB")).astype(np.float32)
+    if n in ("plaster_grey_04", "concrete_pavement"):  # keep the grain, lift the tone so the paint colour reads
+        c = np.clip(c * (205 if n.startswith("plaster") else 165) / c.mean(), 0, 255)
+    total += save(Image.fromarray(c.astype(np.uint8)), f"assets/surfaces/{n}.webp", 1024, 72)
     total += save(Image.open(f.replace("_color", "_normal")).convert("RGB"), f"assets/surfaces/{n}_n.webp", 512, 78)
     r = np.asarray(Image.open(f.replace("_color", "_arm")).convert("RGB"))[..., 1]
     total += save(Image.fromarray(r).convert("RGB"), f"assets/surfaces/{n}_r.webp", 512, 60)

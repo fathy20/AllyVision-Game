@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { U, pulse, mat } from './perception.js';
 import { makeHuman } from './human.js';
@@ -31,6 +32,12 @@ scene.add(hemi, sun, sun.target);
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: PHONE ? 2 : 4 }));
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.5, 0.7);
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+// Film look for the real street: gentle contrast, warm light, cool shadow, darker corners, a little grain
+const film = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uK: { value: 0 }, uT: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uK, uT; varying vec2 vUv; void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(.3, .59, .11));
+    vec3 g = mix(vec3(l), c, 1.1); g = mix(g, g*g*(3. - 2.*g), .28); g *= mix(vec3(.96, .99, 1.05), vec3(1.05, 1.01, .95), smoothstep(.15, .75, l)); vec2 p = vUv - .5; g *= 1. - dot(p, p)*.55; g += (fract(sin(dot(vUv*917. + uT, vec2(12.9898, 78.233)))*43758.5453) - .5)*.022; gl_FragColor = vec4(mix(c, g, uK), 1.); }`,
+}); composer.addPass(film);
 let quality = Math.min(devicePixelRatio, 1.5);
 function resize() { const w = innerWidth || 1, h = innerHeight || 1; camera.aspect = w / h; camera.fov = clamp(THREE.MathUtils.radToDeg(Math.atan(Math.tan(0.42) / camera.aspect)) * 2, 58, 84); camera.updateProjectionMatrix(); renderer.setPixelRatio(quality); renderer.setSize(w, h, false); composer.setPixelRatio(quality); composer.setSize(w, h); }
 addEventListener('resize', resize); resize();
@@ -38,6 +45,7 @@ addEventListener('resize', resize); resize();
 // ---------- State ----------
 const adam = makeHuman('adam', { self: true, cane: true });
 const device = makeDevice(), WORN = V3(0, 0.05, 0.012);
+device.group.traverse((o) => { o.castShadow = false; }); // fifty small parts, too costly to shadow every frame
 function seat() { adam.head.add(device.group); device.group.position.copy(WORN); device.group.rotation.set(0, 0, 0); device.group.scale.setScalar(0.81); device.setExplode(0); for (const p of device.parts) p.obj.rotation.set(0, 0, 0); device.setPower(1); }
 seat();
 scene.add(adam.root);
@@ -59,11 +67,11 @@ addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') { touchM
 
 // Touch: left half of the screen is a joystick, right half turns the head, buttons do the rest.
 const joy = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, drag = { id: null, x: 0, y: 0 }, stickEl = $('#stick'), btns = $('#btns');
-const LABEL = { tap: ['Tap cane', 'دق بالعصاية'], ask: ['Ask Ally', 'اسأل آلي'], sight: ['Reality', 'شوف الحقيقة'], act: ['Hold', 'اضغط باستمرار'], skip: ['Skip', 'تخطي'] };
+const LABEL = { tap: ['Tap cane', 'دق بالعصاية'], ask: ['Ask Ally', 'اسأل آلي'], sight: ['Reality', 'شوف الحقيقة'], feel: ['Feel it', 'حس زي آدم'], act: ['Hold', 'اضغط باستمرار'], skip: ['Skip', 'تخطي'] };
 let keyList = [];
 function touchUi() {
   document.body.classList.toggle('touch', TOUCH); $('#touch').classList.toggle('on', G.ch > 0); stickEl.classList.toggle('on', keyList.includes('move')); $('#hud').classList.toggle('still', !keyList.includes('move'));
-  btns.innerHTML = keyList.flatMap((k) => (k === 'fly' ? ['<button data-k="up" aria-label="Up / فوق">▲</button>', '<button data-k="down" aria-label="Down / تحت">▼</button>'] : LABEL[k] ? [`<button data-k="${k}"><span>${LABEL[k][0]}</span><span lang="ar">${LABEL[k][1]}</span></button>`] : [])).join('');
+  btns.innerHTML = keyList.flatMap((k) => (k === 'fly' ? ['<button data-k="up" aria-label="Up / فوق">▲</button>', '<button data-k="down" aria-label="Down / تحت">▼</button>'] : LABEL[k] ? [`<button data-k="${k === 'feel' ? 'sight' : k}"><span>${LABEL[k][0]}</span><span lang="ar">${LABEL[k][1]}</span></button>`] : [])).join('');
 }
 function joyReset() { joy.id = null; joy.x = joy.y = 0; stickEl.style.cssText = ''; stickEl.firstElementChild.style.transform = ''; }
 function touchDown(e) {
@@ -102,7 +110,7 @@ const setText = (el, l, a = '.en', b = '.ar') => { el.querySelector(a).textConte
 let subEnd = 0;
 function say(line, who = 'adam', hold, spoken = [line[0]]) {
   const d = hold ?? Math.max(2.3, 1.2 + line[0].length * 0.054), e = clock + d; skip = false;
-  setText($('#sub'), line); $('#sub').className = `${who} on`; subEnd = e + 0.25; if (who === 'device') A.speak(spoken); else { A.hush(); if (hold !== 1.6) (line[0].startsWith('Salma:') ? G.salma : adam)?.talk(d * 0.8); }
+  setText($('#sub'), line); $('#sub').className = `${who} on`; subEnd = e + 0.25; const mouth = who === 'device' || hold === 1.6 ? null : line[0].startsWith('Salma:') ? G.salma : line[0].startsWith('Colleague:') ? null : adam; A.speak(spoken).then((t) => mouth?.talk(t || d * 0.8)).catch(() => {});
   const done = until(() => clock >= e || skip); done.catch(() => {}); return done; // leaving a chapter mid-sentence is fine
 }
 const goal = (l) => { setText($('#goal'), l); $('#goal').classList.toggle('off', !l); };
@@ -111,7 +119,7 @@ async function card(l, s) {
   const c = $('#card'); setText(c, l); setText(c, s, '.en2', '.ar2'); c.classList.add('on'); hud({}); goal(null); skip = false;
   const e = clock + 3.2; await until(() => clock >= e || (skip && clock > e - 2.4)); c.classList.remove('on'); fade(false);
 }
-const KEYS = { move: ['W A S D', 'move', 'حركة'], look: ['Mouse / ← →', 'look around', 'لف'], tap: ['Space', 'tap the cane', 'دق بالعصاية'], ask: ['Q', 'ask Ally', 'اسأل آلي'], sight: ['V', 'see what is really there', 'شوف الحقيقة'], act: ['E', 'hold', 'اضغط باستمرار'], fly: ['↑ ↓', 'move up and down', 'فوق وتحت'], skip: ['Enter', 'skip', 'تخطي'], menu: ['Esc', 'chapters', 'الفصول'] };
+const KEYS = { move: ['W A S D', 'move', 'حركة'], look: ['Mouse / ← →', 'look around', 'لف'], tap: ['Space', 'tap the cane', 'دق بالعصاية'], ask: ['Q', 'ask Ally', 'اسأل آلي'], sight: ['V', 'see what is really there', 'شوف الحقيقة'], feel: ['V', 'feel it like Adam', 'حس زي آدم'], act: ['E', 'hold', 'اضغط باستمرار'], fly: ['↑ ↓', 'move up and down', 'فوق وتحت'], skip: ['Enter', 'skip', 'تخطي'], menu: ['Esc', 'chapters', 'الفصول'] };
 function hud({ matrix = false, live = false, pipe = false, k = [], bar = false, arcade = false }) {
   G.live = live || pipe; G.pipe = pipe; $('#live').classList.toggle('off', !G.live); $('#depth').classList.toggle('off', !pipe); $('#hud').classList.toggle('pipe', pipe);
   $('#matrix').classList.toggle('off', !matrix); $('#bar').classList.toggle('off', !bar); $('#hud').classList.toggle('arcade', arcade);
@@ -123,7 +131,7 @@ function load(w) {
   if (G.world) { scene.remove(G.world.group); G.world.dispose(); }
   G.world = w; scene.add(w.group); setPath(w.path); touching.clear(); joyReset(); drag.id = null; G.cine = null; G.tick = null; pl.control = false; G.timing = null;
   place(w.spawn.x, w.spawn.z, w.spawn.yaw); adam.root.visible = true; adam.stick.visible = true; seat(); adam.look.x = adam.look.y = 0; G.moon = null; G.aim = null;
-  scene.environment = w.indoor ? ROOM : OPEN; scene.environmentIntensity = w.indoor ? 0.45 : 0.75; hemi.intensity = w.indoor ? 1.25 : 0.25; sun.intensity = w.indoor ? 1.5 : 3.6; scene.fog.near = w.indoor ? 16 : 28; scene.fog.far = w.indoor ? 75 : 150; U.uRange.value = w.range; tac.clear();
+  scene.environment = w.indoor ? ROOM : OPEN; renderer.toneMappingExposure = w.indoor ? 1.05 : 1.22; scene.environmentIntensity = w.indoor ? 0.55 : 1; hemi.intensity = w.indoor ? 0.45 : 0.25; sun.intensity = w.indoor ? 1.9 : 3.6; scene.fog.near = w.indoor ? 16 : 28; scene.fog.far = w.indoor ? 75 : 150; U.uRange.value = w.range; tac.clear();
 }
 function place(x, z, yaw) { Object.assign(pl, { x, z, yaw, speed: 0 }); cam.yaw = yaw; cam.pitch = 0.2; adam.root.position.set(x, 0, z); adam.root.rotation.y = yaw; adam.walk(0.5, 0); camSnap = true; }
 function wear(on) { pl.hasDevice = on; device.group.visible = on; }
@@ -159,7 +167,7 @@ function bump(c, px, pz) {
   if (c.soft) { sayStatus(c.label); return; }
   pulse(px, y, pz, wall ? 1.6 : 3, 9); if (wall) { A.sfx.tap(0); return; }
   A.sfx.thud(); buzz(140); cam.shake = 0.5; pl.bumps++;
-  if (!pl.hasDevice && G.ch === 1) say(c.head ? T.bHead : c.live ? T.bBump : [`${T.bumped[0]}: ${c.label[0]}. ${pl.bumps % 2 ? T.bBump2[0] : ''}`, `${T.bumped[1]} ${c.label[1]}. ${pl.bumps % 2 ? T.bBump2[1] : ''}`]);
+  if (!pl.hasDevice && G.ch === 1) say(c.head ? T.bHead : c.live ? T.bBump : [`${T.bumped[0]}: ${c.label[0]}. ${pl.bumps % 2 ? T.bBump2[0] : ''}`, `${T.bumped[1]} ${c.label[1]}. ${pl.bumps % 2 ? T.bBump2[1] : ''}`], 'adam', undefined, c.head ? [T.bHead[0]] : c.live ? [T.bBump[0]] : pl.bumps % 2 ? [T.bBump2[0]] : []);
   else sayStatus(c.label);
 }
 const sayStatus = (l) => { if (clock > subEnd) say(l, 'adam', 1.6); };
@@ -236,6 +244,9 @@ const near = (p, r) => Math.hypot(p.x - pl.x, p.z - pl.z) < r;
 /** Runs f(0..1) for s seconds. A skippable shot jumps to its end on Enter. */
 const animate = (s, f, canSkip) => { const t0 = clock; return until(() => { const k = canSkip && skip ? 1 : Math.min(1, (clock - t0) / s); f(ease(k)); return k >= 1; }); };
 
+/** What Adam feels turns into what is there. */
+const reveal = () => { animate(1.2, () => {}).then(() => animate(2.2, (k) => { G.sight = Math.max(G.sight, k); })).catch(() => {}); };
+
 // ---------- Putting the headset on: five shots ----------
 async function putOn() {
   const w = buildStreet(), crate = w.box(0.62, 0.62, 0.62, -0.95, 0, -14.1, mat(0xb98d5f, 'hazard'), T.crate, { round: 0.03 });
@@ -250,7 +261,7 @@ async function putOn() {
     strap.obj.position.y = 0.035 * S.strap; for (const [part, up, out, tilt] of [[lens, 0.2, -0.1, 0.45], [board, 0.142, -0.04, 0.3], [ribs, 0.09, -0.012, 0.15]]) { part.obj.position.set(0, up * S.visor, out * S.visor); part.obj.rotation.x = tilt * S.visor; }
     if (S.let < 1) for (const i of [0, 1]) { H.set((i ? 1 : -1) * (0.128 + 0.02 * S.down * (1 - S.strap)), -0.05, 0.075).applyEuler(g.rotation).add(g.position); H.lerp(rest[i], S.let); H.z -= Math.sin(S.let * Math.PI) * 0.26; H.x += (i ? 1 : -1) * Math.sin(S.let * Math.PI) * 0.05; adam.handTo(i, H, S.let < 0.5 ? HOLD.set(0, 0.5, -0.86).applyEuler(g.rotation) : null); }
   };
-  const shot = (f) => { G.cine = f; camSnap = true; };
+  const shot = (f) => { G.cine = f; camSnap = true; }, DAY = SUN.clone().multiplyScalar(9);
 
   // 1. He weighs it in his hands
   let q = 0; shot((p, l) => { p.set(X - 0.55 + 0.3 * q, 1.5, Z - 1.3 + 0.22 * q); l.set(X, 1.31, Z - 0.14); }); await wait(0.1); fade(false); say(T.d2, 'adam', 3.6).catch(() => {}); await animate(3.6, (k) => { q = k; S.turn = k; }, true);
@@ -271,14 +282,15 @@ async function putOn() {
   await animate(0.8, (k) => { S.visor = 1 - k; }); tac.clear(); G.aim = null;
   // 5. The street arrives
   hud({ matrix: true, live: true, k: ['skip'] }); U.uRange.value = 0.6; q = 0; shot((p, l) => { p.set(X + 0.55 + 0.85 * q, 1.75 + 2.5 * q, Z - 1.6 - 2.9 * q); l.set(X + 0.2 * q, 1.5 - 0.7 * q, Z - 0.45 * q); });
-  A.ambience(0.1, 0.12); A.sfx.power(); say(T.d4, 'adam', 6).catch(() => {}); await animate(6, (k) => { q = k; G.mode = Math.min(1, k * 3); U.uRange.value = 0.6 + 14.4 * k; cam.yaw = pl.yaw + Math.sin(k * 7) * 0.55; }, true);
+  A.ambience(0.1, 0.12); A.sfx.power(); say(T.d4, 'adam', 6).catch(() => {}); await animate(5, (k) => { q = k * 0.8; G.mode = Math.min(1, k * 3); U.uRange.value = 0.6 + 14.4 * k; cam.yaw = pl.yaw + Math.sin(k * 7) * 0.55; }, true);
+  await animate(3.4, (k) => { q = 0.8 + k * 0.2; G.sight = k; sun.intensity = lerp(3, 3.6, k); G.moon.lerp(DAY, k * 0.12); }, true);
   await wait(0.8); fade(true); await wait(0.7);
 }
 
 // ---------- Chapters ----------
 const chapters = {
   0() {
-    load(buildStreet()); wear(true); G.mode = 1; G.sight = 0; hud({}); goal(null); $('#title').classList.remove('gone'); $('#result').hidden = true; A.ambience(0.05, 0.05); fade(false);
+    load(buildStreet()); wear(true); G.mode = 1; G.sight = 1; hud({}); goal(null); $('#title').classList.remove('gone'); $('#result').hidden = true; A.ambience(0.05, 0.05); fade(false);
     place(0.2, -5.9, 0); pl.x = -0.5; G.cine = (p, l) => { const a = Math.sin(clock * 0.16) * 0.35; if (camera.aspect < 1) { p.set(pl.x + 0.2 + a, 1.95, pl.z + 2.7); l.set(pl.x + 0.1, 0.35, pl.z - 1); return; } p.set(pl.x - 1.25 + a, 1.72, pl.z + 2.1); l.set(pl.x - 1.15 + a * 0.4, 1.42, pl.z - 3); };
   },
   async 1() {
@@ -302,7 +314,7 @@ const chapters = {
   },
   async 3() {
     load(buildStreet()); wear(true); G.mode = 1; A.ambience(0.1, 0.09); G.stats.after = null; await card(T.c3, T.c3s); const w = G.world;
-    hud({ matrix: true, live: true, k: ['move', 'look', 'ask', 'sight', 'menu'] }); goal(T.g3); pl.bumps = 0; pl.control = true; G.timing = { t: 0 }; say(T.w1, 'device').catch(() => {});
+    hud({ matrix: true, live: true, k: ['move', 'look', 'ask', 'feel', 'menu'] }); reveal(); goal(T.g3); pl.bumps = 0; pl.control = true; G.timing = { t: 0 }; say(T.w1, 'device').catch(() => {});
     const cues = [[0, -3, 1.4, T.wSign], [0, -7, 1.3, T.wTable], [0, -12.4, 1.5, T.wCone], [0, -20.2, 1.7, T.wBeam], [1.4, -24.6, 1.3, T.wBeam2, 'adam'], [0, -26, 1.5, T.wScoot]].map(([x, z, r, line, who]) => ({ x, z, r, line, who })); G.tick = () => cue(cues);
     await until(() => pl.z < -33.1); G.stats.after = { t: G.timing.t, b: pl.bumps }; G.timing = null; A.sfx.ok(); goal(T.g3b); say(T.wBench).catch(() => {});
     await until(() => pl.z < -39.6); if (!w.walkOpen) { say(T.wWait, 'device').catch(() => {}); await until(() => w.walkOpen); } A.sfx.ok(); say(T.wGo, 'device').catch(() => {});
@@ -310,7 +322,7 @@ const chapters = {
   },
   async 4() {
     load(buildOffice()); wear(true); G.mode = 1; A.ambience(0.02, 0.1); await card(T.c4, T.c4s); const w = G.world;
-    hud({ matrix: true, live: true, k: ['move', 'look', 'ask', 'sight', 'menu'] }); goal(T.g4a); pl.control = true; say(T.o1, 'device').catch(() => {});
+    hud({ matrix: true, live: true, k: ['move', 'look', 'ask', 'feel', 'menu'] }); reveal(); goal(T.g4a); pl.control = true; say(T.o1, 'device').catch(() => {});
     await until(() => near(w.kitchen, 0.8)); pl.control = false; A.sfx.ok(); await say(T.o2, 'device'); w.cup.removeFromParent(); adam.grip(0).add(w.cup); w.cup.position.set(0, 0, 0); w.cup.rotation.set(0, 0, -Math.PI / 2); pl.cup = true; await say(T.o3);
     setPath(w.path2); goal(T.g4b); pl.control = true;
     const cues = [[-0.6, -10.6, 1.2, T.oWet], [0, -14, 1.1, T.oTrol], [0, -19.3, 1.2, T.oCol]].map(([x, z, r, line]) => ({ x, z, r, line })); G.tick = () => cue(cues);
@@ -338,7 +350,7 @@ const chapters = {
       x.save(); x.translate(sx * 0.95, (g.y + 0.5) * sy); x.fillStyle = '#e9f1ff'; x.beginPath(); x.moveTo(36, 0); x.quadraticCurveTo(0, -20, -32, -16); x.lineTo(-20, 0); x.lineTo(-32, 16); x.quadraticCurveTo(0, 20, 36, 0); x.fill(); x.fillStyle = '#6ea2ff'; x.beginPath(); x.arc(6, 0, 7, 0, 7); x.fill(); x.restore();
       tx.needsUpdate = true; w.screen.material.color.setScalar(lerp(1, 0.012, g.off));
     };
-    await card(T.c5, T.c5s); hud({ matrix: true, arcade: true, k: ['fly', 'menu'] }); await say(T.p1); await say(T.p2, 'device'); goal([`${T.g5[0]}: 0 / 12`, `${T.g5[1]}: 0 / 12`]); g.on = true;
+    await card(T.c5, T.c5s); hud({ matrix: true, arcade: true, k: ['fly', 'menu'] }); reveal(); await say(T.p1); await say(T.p2, 'device'); goal([`${T.g5[0]}: 0 / 12`, `${T.g5[1]}: 0 / 12`]); g.on = true;
     await until(() => g.score >= 4); say(T.p3).catch(() => {}); animate(1.6, (q) => { g.off = q; }).catch(() => {});
     await until(() => g.score >= 12); g.on = false; g.gates = []; A.sfx.win(); animate(0.8, (q) => { g.off = 1 - q; }).catch(() => {}); await say(T.p4); fade(true); await wait(0.7); go(6);
   },
@@ -380,12 +392,12 @@ function daylight(k) {
   const w = G.world; scene.fog.color.setHex(w.sky).multiplyScalar(k);
   if (w.indoor || k < 0.01) { NIGHT.copy(scene.fog.color); scene.background = NIGHT; } else { scene.background = SKY; scene.backgroundIntensity = k; }
 }
-const matrixCanvas = $('#matrix canvas'), liveCanvas = $('#live canvas'), depthBox = $('#depth div'); let frameDt = 0;
+const matrixCanvas = $('#matrix canvas'), liveCanvas = $('#live canvas'), depthBox = $('#depth div'); let frameDt = 0, frameNo = 0;
 function render() {
-  daylight(G.sight); bloom.strength = lerp(0.55, 0.1, G.sight); bloom.threshold = lerp(0.6, 0.95, G.sight);
-  if (G.moon) { sun.target.position.set(pl.x, 1.4, pl.z); sun.position.copy(G.moon).add(sun.target.position); } else { sun.target.position.set(pl.x, 0, pl.z - 5); sun.position.copy(SUN).multiplyScalar(28).add(sun.target.position); } renderer.shadowMap.needsUpdate = G.sight > 0.01;
+  film.uniforms.uK.value = G.sight; film.uniforms.uT.value = clock % 7; daylight(G.sight); bloom.strength = lerp(0.55, 0.1, G.sight); bloom.threshold = lerp(0.6, 0.95, G.sight);
+  if (G.moon) { sun.target.position.set(pl.x, 1.4, pl.z); sun.position.copy(G.moon).add(sun.target.position); } else { sun.target.position.set(pl.x, 0, pl.z - 5); sun.position.copy(SUN).multiplyScalar(28).add(sun.target.position); } const shade = G.sight > 0.01 && (!PHONE || ++frameNo % 3 === 0); renderer.shadowMap.needsUpdate = shade;
   $('#hud').classList.toggle('lit', G.sight > 0.35); tac.draw(matrixCanvas); if (device.group.visible) device.setPins(tac.pin);
-  if (G.live && G.world.col.length) { feed.shoot(frameDt, adam.root, daylight, G.pipe); renderer.shadowMap.needsUpdate = G.sight > 0.01; }
+  if (G.live && G.world.col.length) { feed.shoot(frameDt, adam.root, daylight, G.pipe); renderer.shadowMap.needsUpdate = shade; }
   composer.render();
   if (G.live && G.world.col.length) { feed.put(feed.view, liveCanvas); if (G.pipe) feed.put(feed.depth, depthBox); feed.marks(liveCanvas, !G.pipe ? seen(2) : G.aim?.find ? seen(1, G.aim.find) : []); }
 }

@@ -6,7 +6,7 @@ import numpy as np
 folder, target = sys.argv[1:3]
 lines = json.load(open(f"{folder}/lines.json", encoding="utf-8-sig"))
 clips, seconds = {}, 0.0
-for i, text in enumerate(lines):
+for i, text in enumerate(l["key"] for l in lines):
     with wave.open(f"{folder}/{i}.wav") as w:
         rate, x = w.getframerate(), np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
     loud = np.flatnonzero(np.abs(x) > 0.01)

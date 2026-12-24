@@ -14,10 +14,6 @@ function canvasTex(w, h, draw, rx = 1, ry = 1) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8;
   return t;
 }
-const speckle = (x, w, h, n, a) => { for (let i = 0; i < n; i++) { x.fillStyle = `rgba(${rnd() > 0.5 ? '255,255,255' : '0,0,0'},${a * rnd()})`; x.fillRect(rnd() * w, rnd() * h, 2, 2); } };
-const wood = (rx, ry) => canvasTex(256, 256, (x, w, h) => {
-  for (let i = 0; i < 4; i++) { x.fillStyle = `hsl(28 34% ${46 + rnd() * 8}%)`; x.fillRect(i * 64, 0, 63, h); x.fillStyle = 'rgba(0,0,0,.07)'; for (let k = 0; k < 14; k++) x.fillRect(i * 64 + rnd() * 62, 0, 1, h); }
-}, rx, ry);
 function sign(en, ar, bg = '#1f4fb8', fg = '#fff', w = 512, h = 160) {
   return canvasTex(w, h, (x) => {
     x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -81,12 +77,11 @@ function stroller(w, person, axis, a, b, fixed, speed, label) {
 
 export function buildStreet() {
   const w = new World();
-  const curb = mat(0xd5d2ca, 'ground'), metal = mat(0x4b5563, 'neutral', { rough: 0.4, metal: 0.6 });
+  const metal = mat(0x4b5563, 'neutral', { rough: 0.4, metal: 0.6 });
   // Ground
   const plane = (W, D, x, y, z, m) => { const o = w.mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), m, x, y, z, 0, false); return o; };
 const real = (W, D, x, y, z, name, tile, tint = 0xffffff) => { const g = new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), uv = g.attributes.uv; for (let n = 0; n < uv.count; n++) uv.setXY(n, uv.getX(n) * W / tile, uv.getY(n) * D / tile); return w.mesh(g, mat(tint, 'ground', { ...surface(name) }), x, y, z, 0, false); };
   real(4.7, 70, 0, 0, -25, 'concrete_pavement', 2.2, 0xd8d2c8); real(6.7, 90, 5.7, -0.1, -25, 'asphalt_02', 2.6, 0xb4b4b8); real(5, 70, 11.55, 0, -25, 'concrete_pavement', 2.2, 0xd8d2c8);
-  for (const [a, b] of [[10, -39.8], [-44.2, -60]]) for (const x of [2.35, 9.05]) w.mesh(new THREE.BoxGeometry(0.16, 0.14, a - b), curb, x, -0.03, (a + b) / 2, 0, false);
   const white = mat(0xf1f1ec, 'goal', { rough: 0.7 }), lane = mat(0xe8e4d8, 'ground');
   for (let i = 0; i < 7; i++) plane(0.52, 3.6, 2.95 + i * 0.92, -0.09, -42, white);
   for (let z = 8; z > -60; z -= 4) if (z > -39 || z < -46) plane(0.14, 2, 5.7, -0.09, z, lane);
@@ -178,7 +173,7 @@ const real = (W, D, x, y, z, name, tile, tint = 0xffffff) => { const g = new THR
     }
   });
   stroller(w, w.person(0, 0, 0, 'omar'), 'z', -25.5, -39, 0.75, 1.0, L.person);
-  stroller(w, w.person(0, 0, 0, 'karim'), 'z', -30, 4, 10.8, 1.2, L.person);
+  stroller(w, w.person(0, 0, 0, 'karim'), 'z', -30, 4, 10.8, 1.2, L.person); stroller(w, w.person(0, 0, 0, 'salma'), 'z', -2, -36, 12.6, 1.15, L.person); stroller(w, w.person(0, 0, 0, 'omar'), 'z', -20, 6, 9.9, 1.05, L.person);
 
   w.path = [[0, 0], [-0.55, -3.6], [-0.65, -6.6], [0.25, -8.6], [0.3, -11.6], [-0.9, -14.2], [-1.25, -15.6], [-1.25, -19], [0.2, -20.4], [1.4, -21.7], [1.4, -24.4], [-0.3, -26.8], [-0.7, -29.4], [-0.4, -33.5], [0.2, -38], [0.6, -41.6], [2.2, -42], [9.6, -42], [12.6, -42]];
   w.bench = { x: -0.6, z: -33.6 }; w.door = { x: 12.4, z: -42 };
@@ -186,17 +181,24 @@ const real = (W, D, x, y, z, name, tile, tint = 0xffffff) => { const g = new THR
   return w;
 }
 
-function room(w, x0, x1, z0, z1, tint, map) {
-  const m = w.mesh(new THREE.PlaneGeometry(x1 - x0, z0 - z1).rotateX(-Math.PI / 2), mat(tint, 'ground', { map }), (x0 + x1) / 2, 0, (z0 + z1) / 2, 0, false); return m;
+/** Gives a box real-size texture coordinates, so photo surfaces are not stretched. */
+function metres(g, W, H, D, tile = 2) {
+  const uv = g.attributes.uv, size = [[D, H], [D, H], [W, D], [W, D], [W, H], [W, H]]; for (let i = 0; i < uv.count; i++) { const [a, b] = size[Math.floor(i / 4)]; uv.setXY(i, uv.getX(i) * a / tile, uv.getY(i) * b / tile); } return g;
 }
+function floor(w, x0, x1, z0, z1, tint = 0xffffff) {
+  const W = x1 - x0, D = z0 - z1, g = new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W / 2.4, uv.getY(i) * D / 2.4);
+  return w.mesh(g, mat(tint, 'ground', { ...surface('wood_floor'), rough: 0.7 }), (x0 + x1) / 2, 0, (z0 + z1) / 2, 0, false);
+}
+/** A painted wall with real plaster grain. */
+function painted(w, W, H, D, x, y, z, m) { w.mesh(metres(new THREE.BoxGeometry(W, H, D), W, H, D), m, x, y + H / 2, z); w.solid(x, y, z, W, H, D, L.wall); }
 
 export function buildOffice() {
   const w = new World(); w.indoor = true; w.sky = 0xdfe6ec; w.range = 11;
-  const plaster = mat(0xeef0ee, 'wall', { rough: 0.95 }), trim = mat(0x8a949e, 'wall'), oak = mat(0xb98b5a, 'neutral', { rough: 0.6 }), dark = mat(0x23272e, 'neutral', { rough: 0.5 }), metal = mat(0xaab2bb, 'hazard', { rough: 0.35, metal: 0.6 });
-  room(w, -7, 7, 0.4, -30, 0xffffff, wood(7, 6));
+  const plaster = mat(0xe6e4de, 'wall', { ...surface('plaster_grey_04'), rough: 1 }), trim = mat(0x8a949e, 'wall'), oak = mat(0xb98b5a, 'neutral', { rough: 0.6 }), dark = mat(0x23272e, 'neutral', { rough: 0.5 }), metal = mat(0xaab2bb, 'hazard', { rough: 0.35, metal: 0.6 });
+  floor(w, -7, 7, 0.4, -30, 0xe8dccb);
   const wall = (x0, z0, x1, z1) => {
     const W = Math.abs(x1 - x0) + 0.14, D = Math.abs(z1 - z0) + 0.14, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
-    w.box(W, 2.7, D, x, 0, z, plaster, L.wall); w.box(W + 0.03, 0.12, D + 0.03, x, 0, z, trim);
+    painted(w, W, 2.7, D, x, 0, z, plaster); w.box(W + 0.03, 0.12, D + 0.03, x, 0, z, trim);
   };
   wall(-5, 0.4, 5, 0.4); wall(-5, 0.4, -5, -6); wall(5, 0.4, 5, -6); wall(-6.6, -6, -1.6, -6); wall(1.6, -6, 5, -6);
   wall(-1.6, -6, -1.6, -8.2); wall(-1.6, -10.2, -1.6, -20); wall(1.6, -6, 1.6, -20);
@@ -212,7 +214,7 @@ export function buildOffice() {
   for (const z of [-9, -13.2, -17]) { w.box(0.05, 2.1, 0.95, 1.5, 0, z, oak); w.mesh(new THREE.SphereGeometry(0.035, 12, 10), metal, 1.45, 1.02, z + 0.38); }
   const plate = (en, ar, x, y, z, ry, c) => w.mesh(new THREE.PlaneGeometry(0.9, 0.28), mat(0xffffff, 'goal', { map: sign(en, ar, c) }), x, y, z, ry, false);
   plate('Kitchen', 'المطبخ', -1.5, 2.35, -9.2, Math.PI / 2, '#1d6b52'); plate('Open office', 'المكاتب', 0, 2.45, -19.9, 0);
-  w.box(3.2, 0.3, 0.1, 0, 2.4, -20, plaster);
+  w.mesh(metres(new THREE.BoxGeometry(3.2, 0.3, 0.1), 3.2, 0.3, 0.1), plaster, 0, 2.55, -20);
   // Kitchen
   const top = mat(0xdfe3e6, 'neutral', { rough: 0.25 });
   w.box(0.7, 0.88, 4.4, -6.1, 0, -9.3, mat(0x3d5a66, 'neutral'), L.counter, { round: 0.02 }); w.box(0.76, 0.05, 4.5, -6.1, 0.88, -9.3, top);
@@ -245,9 +247,9 @@ export function buildOffice() {
 
 export function buildHome(screenTexture) {
   const w = new World(); w.indoor = true; w.sky = 0xf0dcc0; w.range = 9;
-  const paint = mat(0xe9dccb, 'wall', { rough: 1 }), oak = mat(0xa87548, 'neutral', { rough: 0.6 }), cloth = mat(0x4a6a86, 'neutral', { rough: 1 }), dark = mat(0x17191d, 'neutral', { rough: 0.4 });
-  room(w, -4, 4, 1, -7, 0xffffff, wood(4, 2));
-  w.box(8, 3, 0.15, 0, 0, -7, paint); w.box(0.15, 3, 8, -4, 0, -3, paint); w.box(0.15, 3, 8, 4, 0, -3, paint);
+  const paint = mat(0xe3d3bd, 'wall', { ...surface('plaster_grey_04'), rough: 1 }), oak = mat(0xa87548, 'neutral', { rough: 0.6 }), cloth = mat(0x4a6a86, 'neutral', { rough: 1 }), dark = mat(0x17191d, 'neutral', { rough: 0.4 });
+  floor(w, -4, 4, 1, -7, 0xd9c3a5);
+  painted(w, 8, 3, 0.15, 0, 0, -7, paint); painted(w, 0.15, 3, 8, -4, 0, -3, paint); painted(w, 0.15, 3, 8, 4, 0, -3, paint);
   w.mesh(new THREE.PlaneGeometry(4, 3).rotateX(-Math.PI / 2), mat(0xb5524a, 'ground', { rough: 1 }), 0, 0.01, -3.7, 0, false);
   w.box(2.6, 0.4, 0.95, 0, 0.05, -1.75, cloth, null, { round: 0.1 }); w.box(2.6, 0.6, 0.28, 0, 0.35, -1.25, cloth, null, { round: 0.1 }); for (const s of [-1, 1]) w.box(0.3, 0.62, 0.95, s * 1.4, 0.05, -1.75, cloth, null, { round: 0.1 });
   w.box(2.6, 0.42, 0.45, 0, 0, -6.6, oak, null, { round: 0.03 });

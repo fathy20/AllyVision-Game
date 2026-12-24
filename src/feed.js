@@ -23,7 +23,7 @@ const DEPTH = new THREE.ShaderMaterial({
 
 export class Feed {
   constructor(renderer, scene, light = false) { // light: fewer, smaller pictures for phones
-    this.r = renderer; this.scene = scene; this.cam = new THREE.PerspectiveCamera(56, 16 / 9, 0.12, 60); this.clock = 0; this.rate = light ? 1 / 8 : 1 / 15;
+    this.r = renderer; this.scene = scene; this.light = light; this.cam = new THREE.PerspectiveCamera(56, 16 / 9, 0.12, 60); this.clock = 0; this.rate = light ? 1 / 8 : 1 / 15;
     const o = { type: THREE.HalfFloatType, samples: light ? 0 : 4 }; this.view = new THREE.WebGLRenderTarget(light ? 384 : 576, light ? 216 : 324, o); this.depth = new THREE.WebGLRenderTarget(light ? 256 : 384, light ? 144 : 216, o);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { map: { value: null }, size: { value: new THREE.Vector2(1, 1) } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: RECT, depthTest: false, depthWrite: false }));
     this.quad.frustumCulled = false; this.flat = new THREE.Scene(); this.flat.add(this.quad); this.deep = new THREE.Color(0.004, 0.01, 0.05);
@@ -34,10 +34,10 @@ export class Feed {
   shoot(dt, hide, daylight, withDepth) {
     this.clock -= dt; if (this.clock > 0) return; this.clock = this.rate;
     const { r, scene } = this, sight = U.uSight.value, shown = hide.visible;
-    daylight(1); hide.visible = false; U.uSight.value = 1; r.shadowMap.needsUpdate = true;
+    daylight(1); hide.visible = false; U.uSight.value = 1; U.uScan.value = 0; r.shadowMap.needsUpdate = !this.light || sight < 0.01;
     r.setRenderTarget(this.view); r.render(scene, this.cam);
     if (withDepth) { scene.background = this.deep; scene.overrideMaterial = DEPTH; r.setRenderTarget(this.depth); r.render(scene, this.cam); scene.overrideMaterial = null; }
-    r.setRenderTarget(null); hide.visible = shown; U.uSight.value = sight; daylight(sight);
+    r.setRenderTarget(null); hide.visible = shown; U.uSight.value = sight; U.uScan.value = 1; daylight(sight);
   }
   /** Draws a finished picture under a transparent element of the page. */
   put(target, el) {
