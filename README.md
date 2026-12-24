@@ -6,7 +6,9 @@ A 3D browser game about a blind man's day before and after AllyVision, a headset
 
 ## Play
 
-Download `AllyVision.html` and open it with a double-click. It is one file and works offline. Chrome is recommended.
+**[Play in your browser / العب من المتصفح](https://fathy20.github.io/AllyVision-Game/)**
+
+Or download `AllyVision.html` and open it with a double-click. It is one file and works offline. Chrome is recommended.
 
 نزّل `AllyVision.html` وافتحه بدبل كليك. ملف واحد وشغال من غير نت.
 
