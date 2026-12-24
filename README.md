@@ -39,6 +39,12 @@ On a phone or tablet: left thumb walks, right thumb looks around, and buttons do
 
 The before/after numbers come from your own run of the game. They are not test results of the device.
 
+## Credits
+
+- People and their movement: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT licence, see `assets/people/LICENSE.txt`
+- Surfaces and sky: [Poly Haven](https://polyhaven.com), CC0
+- Voices: recorded with the Windows voices
+
 ## Change it
 
 ```

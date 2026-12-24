@@ -6,6 +6,7 @@ import { makeHuman } from './human.js';
 import { L } from './text.js';
 import { building, makeCar, streetDetails, streetLamp, tree } from './city.js';
 import { surface } from './surfaces.js';
+import * as props from './props.js';
 
 const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
 
@@ -46,10 +47,7 @@ export class World {
     return me;
   }
   cone(x, z) {
-    const orange = mat(0xf0641e, 'hazard', { rough: 0.6 }), white = mat(0xf5f5f0, 'hazard', { rough: 0.5 });
-    this.mesh(new RoundedBoxGeometry(0.42, 0.05, 0.42, 3, 0.02), orange, x, 0.025, z);
-    this.mesh(new THREE.CylinderGeometry(0.03, 0.17, 0.68, 24), orange, x, 0.39, z);
-    this.mesh(new THREE.CylinderGeometry(0.082, 0.122, 0.17, 24), white, x, 0.42, z);
+    props.cone(this, x, z);
     this.solid(x, 0, z, 0.42, 0.78, 0.42, L.cone, { shape: 'cone' });
   }
   person(x, z, yaw, who) { const p = makeHuman(who); this.put(p.root, x, 0, z, yaw); this.movers.push((dt) => { if (!p.busy) p.walk(dt, 0); }); return p; }
@@ -100,39 +98,28 @@ const real = (W, D, x, y, z, name, tile, tint = 0xffffff) => { const g = new THR
   w.mesh(new THREE.BoxGeometry(0.12, 0.75, 3), mat(0xffffff, 'goal', { map: sign('Nour Office', 'مكتب نور') }), 13.74, 3.1, -42);
   streetDetails(w);
   // Home door
-  w.box(0.12, 2.15, 1.05, -2.28, 0, 0, mat(0x7c4a2d, 'neutral', { rough: 0.6 }));
+  props.homeDoor(w);
 
   // Obstacles on the way, same in both runs
-  const steel = mat(0xd9dde2, 'hazard', { rough: 0.4, metal: 0.4 }), board = mat(0x23272e, 'hazard');
-  for (const s of [-1, 1]) { const b = w.mesh(new RoundedBoxGeometry(0.62, 0.98, 0.04, 3, 0.015), board, 0.45, 0.48, -5.5 + s * 0.17); b.rotation.x = s * -0.3; }
+  props.cafeSign(w, 0.45, -5.5);
   w.solid(0.45, 0, -5.5, 0.66, 0.95, 0.5, L.sign);
-  const table = mat(0xe6dfd2, 'hazard', { rough: 0.5 }), chair = mat(0x8a5a36, 'hazard');
-  w.cyl(0.42, 0.42, 0.05, -1.35, 0.72, -10, table); w.cyl(0.05, 0.04, 0.72, -1.35, 0, -10, metal); w.solid(-1.35, 0, -10, 0.84, 0.77, 0.84, L.table);
-  for (const dz of [-0.85, 0.85]) { w.box(0.42, 0.05, 0.42, -1.35, 0.45, -10 + dz, chair, null, { round: 0.02 }); w.box(0.42, 0.5, 0.05, -1.35, 0.48, -10 + dz * 1.23, chair, null, { round: 0.02 }); w.solid(-1.35, 0, -10 + dz * 1.1, 0.44, 0.98, 0.5, L.chair); for (const a of [-0.17, 0.17]) for (const b of [-0.17, 0.17]) w.cyl(0.015, 0.015, 0.45, -1.35 + a, 0, -10 + dz + b, metal, null, { seg: 8 }); }
+  props.cafeSet(w, -1.35, -10); w.solid(-1.35, 0, -10, 0.84, 0.77, 0.84, L.table);
+  for (const dz of [-0.935, 0.935]) w.solid(-1.35, 0, -10 + dz, 0.44, 0.98, 0.5, L.chair);
   for (const pz of [-8.2, -20, -35.5]) { streetLamp(w, 1.85, pz); w.solid(1.85, 0, pz, 0.24, 4.6, 0.24, L.pole); }
   for (const [x, tz] of [[1.75, -13], [1.75, -31.2], [11.9, -20], [11.9, -31], [11.9, -8], [11.2, -50]]) { tree(w, x, tz); w.solid(x, 0, tz, 0.34, 2.6, 0.34, L.tree); }
   // Road works: cones and barrier, pass on the left
   w.cone(-0.35, -15.8); w.cone(0.55, -15.5); w.cone(1.5, -15.8);
-  for (const y of [0.5, 0.82]) for (let i = 0; i < 6; i++) w.box(0.4, 0.2, 0.05, -0.2 + i * 0.4, y, -17, i % 2 ? steel : mat(0xe2561b, 'hazard'));
-  w.box(0.06, 1.05, 0.4, -0.35, 0, -17, metal); w.box(0.06, 1.05, 0.4, 1.95, 0, -17, metal); w.solid(0.8, 0, -17, 2.4, 1.05, 0.3, L.barrier);
-  plane(1.7, 1.6, 0.9, 0.012, -18.2, mat(0x3a2f27, 'hazard')); w.solid(0.95, 0, -18.2, 1.9, 0.3, 1.6, L.hole);
+  props.barrier(w, 0.8, -17); w.solid(0.8, 0, -17, 2.4, 1.05, 0.3, L.barrier);
+  props.roadHole(w, 0.9, -18.2); w.solid(0.95, 0, -18.2, 1.9, 0.3, 1.6, L.hole);
   // The low beam: a cane passes underneath, a forehead does not
-  const pipe = mat(0xe0b02c, 'hazard', { rough: 0.4, metal: 0.4 });
-  for (const x of [-2.1, 0.55]) for (const dz of [-0.5, 0.5]) w.cyl(0.035, 0.035, 3.4, x, 0, -23 + dz, pipe, x > 0 ? L.pole : null);
-  for (const dz of [-0.5, 0.5]) w.mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.75, 14).rotateZ(Math.PI / 2), pipe, -0.78, 1.62, -23 + dz);
-  w.box(2.7, 0.06, 1.1, -0.78, 3.0, -23, mat(0xa97c4e, 'neutral')); w.solid(-0.8, 1.5, -23, 2.7, 0.24, 1.1, L.beam, { head: true });
+  props.scaffold(w, -23); for (const dz of [-0.5, 0.5]) w.solid(0.55, 0, -23 + dz, 0.07, 3.4, 0.07, L.pole);
+  w.solid(-0.8, 1.5, -23, 2.7, 0.24, 1.1, L.beam, { head: true });
   // Scooter left across the pavement
-  const sc = new THREE.Group(), scM = mat(0x2aa38a, 'hazard', { rough: 0.4 });
-  const sp = (g, m, x, y, zz) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, zz); o.castShadow = true; sc.add(o); };
-  sp(new RoundedBoxGeometry(0.95, 0.07, 0.16, 3, 0.03), scM, 0, 0.17, 0); sp(new THREE.CylinderGeometry(0.025, 0.025, 1.05, 12), metal, 0.52, 0.66, 0); sp(new THREE.CylinderGeometry(0.02, 0.02, 0.48, 12).rotateX(Math.PI / 2), scM, 0.52, 1.16, 0);
-  for (const x of [-0.55, 0.55]) sp(new THREE.TorusGeometry(0.1, 0.035, 12, 24), mat(0x17181b, 'hazard'), x, 0.13, 0);
-  w.put(sc, 0.85, 0, -28.4, 0.15); w.solid(0.85, 0, -28.4, 1.35, 1.15, 0.36, L.scooter);
+  props.scooter(w, 0.85, -28.4); w.solid(0.85, 0, -28.4, 1.35, 1.15, 0.36, L.scooter);
   // Bench: the first destination
-  const slat = mat(0x9a6a3f, 'goal', { rough: 0.7 });
-  for (let i = 0; i < 4; i++) w.box(0.11, 0.04, 1.7, -1.9 + i * 0.13, 0.44, -34, slat); for (let i = 0; i < 3; i++) w.box(0.04, 0.11, 1.7, -2.02, 0.58 + i * 0.15, -34, slat);
-  for (const dz of [-0.7, 0.7]) w.box(0.5, 0.44, 0.05, -1.72, 0, -34 + dz, metal); w.solid(-1.75, 0, -34, 0.6, 0.95, 1.75, L.bench);
+  props.bench(w, -1.75, -34); w.solid(-1.75, 0, -34, 0.6, 0.95, 1.75, L.bench);
   // Planters close the ends
-  for (const [x, zz] of [[-1.4, -47], [0.2, -47], [1.6, -47], [10.2, -46.8], [12, -46.8], [10.2, -37.2], [12, -37.2], [-1.2, 2.6], [0.4, 2.6], [1.8, 2.6]]) { w.box(1.45, 0.6, 0.6, x, 0, zz, mat(0x8d8577, 'neutral'), L.planter, { round: 0.05 }); for (let i = 0; i < 4; i++) w.mesh(new THREE.IcosahedronGeometry(0.26, 1), mat(0x4e8547, 'neutral', { rough: 1 }), x - 0.5 + i * 0.33, 0.72, zz); }
+  for (const [x, zz] of [[-1.4, -47], [0.2, -47], [1.6, -47], [10.2, -46.8], [12, -46.8], [10.2, -37.2], [12, -37.2], [-1.2, 2.6], [0.4, 2.6], [1.8, 2.6]]) { props.planter(w, x, zz); w.solid(x, 0, zz, 1.45, 0.6, 0.6, L.planter); }
 
   // Curb: a soft edge you feel, not a crash. The gate opens with the walk signal.
   w.solid(2.55, 0, -18.4, 0.1, 0.4, 43.2, L.curb, { soft: true, unseen: true }); w.solid(2.55, 0, -47, 0.1, 0.4, 5.6, L.curb, { soft: true, unseen: true });
@@ -194,7 +181,7 @@ function painted(w, W, H, D, x, y, z, m) { w.mesh(metres(new THREE.BoxGeometry(W
 
 export function buildOffice() {
   const w = new World(); w.indoor = true; w.sky = 0xdfe6ec; w.range = 11;
-  const plaster = mat(0xe9e8e3, 'wall', { normalMap: surface('plaster_grey_04').normalMap, rough: 0.92 }), trim = mat(0x8a949e, 'wall'), oak = mat(0xb98b5a, 'neutral', { rough: 0.6 }), dark = mat(0x23272e, 'neutral', { rough: 0.5 }), metal = mat(0xaab2bb, 'hazard', { rough: 0.35, metal: 0.6 });
+  const plaster = mat(0xe9e8e3, 'wall', { normalMap: surface('plaster_grey_04').normalMap, rough: 0.92 }), trim = mat(0x8a949e, 'wall'), metal = mat(0xaab2bb, 'hazard', { rough: 0.35, metal: 0.6 });
   floor(w, -7, 7, 0.4, -30, 0xe8dccb);
   const wall = (x0, z0, x1, z1) => {
     const W = Math.abs(x1 - x0) + 0.14, D = Math.abs(z1 - z0) + 0.14, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
@@ -205,35 +192,22 @@ export function buildOffice() {
   wall(-6.6, -6, -6.6, -12.6); wall(-6.6, -12.6, -1.6, -12.6);
   wall(-7, -20, -1.6, -20); wall(1.6, -20, 7, -20); wall(-7, -20, -7, -30); wall(7, -20, 7, -30); wall(-7, -30, 7, -30);
   // Reception
-  w.box(2.3, 1.05, 0.7, 3, 0, -3.2, oak, L.desk, { round: 0.04 }); w.box(2.4, 0.05, 0.8, 3, 1.05, -3.2, mat(0xf4f4f0, 'neutral', { rough: 0.3 }));
+  props.officeShell(w); props.receptionDesk(w); w.solid(3, 0, -3.2, 2.3, 1.05, 0.7, L.desk);
   w.person(3, -4.1, Math.PI, 'salma');
-  const plant = (x, z) => { w.cyl(0.2, 0.26, 0.45, x, 0, z, mat(0xe8e2d6, 'neutral'), L.plant); for (let i = 0; i < 7; i++) { const l = w.mesh(new THREE.SphereGeometry(0.3, 12, 8), mat(0x47794a, 'neutral', { rough: 1 }), x + Math.cos(i) * 0.17, 0.85 + (i % 3) * 0.17, z + Math.sin(i * 1.3) * 0.17); l.scale.set(0.4, 1, 0.5); l.rotation.set(Math.sin(i) * 0.6, i, Math.cos(i) * 0.6); } };
-  plant(-4.3, -5.3); plant(6.3, -20.8); plant(-6.3, -29.3);
-  w.box(0.85, 0.42, 2.1, -4.3, 0, -2, mat(0x3f6f8f, 'neutral'), L.sofa, { round: 0.1 }); w.box(0.25, 0.8, 2.1, -4.72, 0, -2, mat(0x3f6f8f, 'neutral'), null, { round: 0.1 });
+  for (const [x, z] of [[-4.3, -5.3], [6.3, -20.8], [-6.3, -29.3]]) { props.plant(w, x, z); w.solid(x, 0, z, 0.44, 1.2, 0.44, L.plant); }
+  props.waitingSofa(w); w.solid(-4.4, 0, -2, 1.05, 0.8, 2.1, L.sofa);
   // Doors and signs along the corridor
-  for (const z of [-9, -13.2, -17]) { w.box(0.05, 2.1, 0.95, 1.5, 0, z, oak); w.mesh(new THREE.SphereGeometry(0.035, 12, 10), metal, 1.45, 1.02, z + 0.38); }
   const plate = (en, ar, x, y, z, ry, c) => w.mesh(new THREE.PlaneGeometry(0.9, 0.28), mat(0xffffff, 'goal', { map: sign(en, ar, c) }), x, y, z, ry, false);
   plate('Kitchen', 'المطبخ', -1.5, 2.35, -9.2, Math.PI / 2, '#1d6b52'); plate('Open office', 'المكاتب', 0, 2.45, -19.9, 0);
   w.mesh(metres(new THREE.BoxGeometry(3.2, 0.3, 0.1), 3.2, 0.3, 0.1), plaster, 0, 2.55, -20);
   // Kitchen
-  const top = mat(0xdfe3e6, 'neutral', { rough: 0.25 });
-  w.box(0.7, 0.88, 4.4, -6.1, 0, -9.3, mat(0x3d5a66, 'neutral'), L.counter, { round: 0.02 }); w.box(0.76, 0.05, 4.5, -6.1, 0.88, -9.3, top);
-  w.box(0.4, 0.5, 0.4, -6.15, 0.93, -9.2, mat(0x1b1d21, 'goal', { rough: 0.3 }), null, { round: 0.05 }); w.box(0.05, 0.08, 0.2, -5.95, 1.3, -9.2, mat(0x2bff88, 'goal', { emissive: 0x2bff88, emissiveIntensity: 1 }));
+  props.kitchen(w); w.solid(-6.1, 0, -9.3, 0.7, 0.92, 4.4, L.counter); w.solid(-3.7, 0, -11.4, 1.1, 0.77, 1.1, L.table); w.solid(-2.3, 0, -6.6, 0.8, 1.9, 0.75, L.fridge);
   w.cup = w.cyl(0.035, 0.045, 0.1, -5.88, 0.93, -9.2, mat(0xffffff, 'goal', { rough: 0.3 }));
-  w.cyl(0.55, 0.55, 0.05, -3.7, 0.72, -11.4, oak); w.cyl(0.05, 0.05, 0.72, -3.7, 0, -11.4, metal); w.solid(-3.7, 0, -11.4, 1.1, 0.77, 1.1, L.table);
-  w.box(0.8, 1.9, 0.75, -2.3, 0, -6.6, mat(0xd6dade, 'neutral', { rough: 0.3, metal: 0.3 }), L.fridge, { round: 0.04 });
   // Corridor hazards
-  const yellow = mat(0xf2c51d, 'hazard', { rough: 0.5 });
-  for (const s of [-1, 1]) { const b = w.mesh(new RoundedBoxGeometry(0.4, 0.75, 0.03, 3, 0.012), yellow, 0.5, 0.36, -12 + s * 0.13); b.rotation.x = s * -0.32; } w.solid(0.5, 0, -12, 0.44, 0.72, 0.42, L.wet, { shape: 'cone' });
-  for (const y of [0.2, 0.62, 1.0]) w.box(0.62, 0.04, 1.0, -1.05, y, -16, metal); for (const a of [-0.28, 0.28]) for (const b of [-0.47, 0.47]) w.cyl(0.016, 0.016, 1.08, -1.05 + a, 0.05, -16 + b, metal, null, { seg: 8 });
-  w.box(0.4, 0.26, 0.4, -1.05, 0.64, -16.1, mat(0xb98d5f, 'hazard')); w.solid(-1.05, 0, -16, 0.66, 1.12, 1.04, L.trolley);
+  props.wetSign(w, 0.5, -12); w.solid(0.5, 0, -12, 0.44, 0.72, 0.42, L.wet, { shape: 'cone' });
+  props.trolley(w, -1.05, -16); w.solid(-1.05, 0, -16, 0.66, 1.12, 1.04, L.trolley);
   // Desks
-  const station = (x, z, mine) => {
-    const k = mine ? 'goal' : 'neutral';
-    w.box(1.7, 0.05, 0.8, x, 0.72, z, mine ? mat(0xb98b5a, 'goal', { rough: 0.6 }) : oak, null, { round: 0.02 }); for (const a of [-0.78, 0.78]) w.box(0.05, 0.72, 0.7, x + a, 0, z, dark); w.solid(x, 0, z, 1.7, 0.77, 0.8, mine ? L.mydesk : L.desk);
-    w.box(0.72, 0.42, 0.03, x, 0.95, z - 0.18, dark, null, { round: 0.01 }); w.box(0.66, 0.36, 0.01, x, 0.98, z - 0.16, mat(0x9ec5ea, k, { emissive: 0x5c8fc0, emissiveIntensity: 0.35 })); w.box(0.06, 0.2, 0.06, x, 0.77, z - 0.19, dark); w.box(0.44, 0.02, 0.15, x, 0.77, z + 0.13, dark);
-    w.box(0.48, 0.07, 0.48, x, 0.44, z + 0.85, dark, null, { round: 0.03 }); w.box(0.46, 0.55, 0.06, x, 0.55, z + 1.1, dark, null, { round: 0.03 }); w.cyl(0.03, 0.03, 0.44, x, 0, z + 0.85, metal); if (!mine) w.solid(x, 0, z + 0.9, 0.5, 1.05, 0.55, L.chair);
-  };
+  const station = (x, z, mine) => { props.workDesk(w, x, z, mine); w.solid(x, 0, z, 1.7, 0.77, 0.8, mine ? L.mydesk : L.desk); if (!mine) w.solid(x, 0, z + 0.9, 0.5, 1.05, 0.55, L.chair); };
   station(-4.2, -23); station(-4.2, -27); station(4.2, -23); station(4.6, -28.2, true);
   w.person(-4.2, -24.3, 0, 'karim');
   stroller(w, w.person(0, 0, 0, 'omar'), 'x', -2.2, 2.0, -21.7, 0.8, L.colleague);
@@ -247,18 +221,11 @@ export function buildOffice() {
 
 export function buildHome(screenTexture) {
   const w = new World(); w.indoor = true; w.sky = 0xf0dcc0; w.range = 9;
-  const paint = mat(0xe4d2b8, 'wall', { normalMap: surface('plaster_grey_04').normalMap, rough: 0.92 }), oak = mat(0xa87548, 'neutral', { rough: 0.6 }), cloth = mat(0x4a6a86, 'neutral', { rough: 1 }), dark = mat(0x17191d, 'neutral', { rough: 0.4 });
+  const paint = mat(0xe4d2b8, 'wall', { normalMap: surface('plaster_grey_04').normalMap, rough: 0.92 });
   floor(w, -4, 4, 1, -7, 0xd9c3a5);
   painted(w, 8, 3, 0.15, 0, 0, -7, paint); painted(w, 0.15, 3, 8, -4, 0, -3, paint); painted(w, 0.15, 3, 8, 4, 0, -3, paint);
-  w.mesh(new THREE.PlaneGeometry(4, 3).rotateX(-Math.PI / 2), mat(0xb5524a, 'ground', { rough: 1 }), 0, 0.01, -3.7, 0, false);
-  w.box(2.6, 0.4, 0.95, 0, 0.05, -1.75, cloth, null, { round: 0.1 }); w.box(2.6, 0.6, 0.28, 0, 0.35, -1.25, cloth, null, { round: 0.1 }); for (const s of [-1, 1]) w.box(0.3, 0.62, 0.95, s * 1.4, 0.05, -1.75, cloth, null, { round: 0.1 });
-  w.box(2.6, 0.42, 0.45, 0, 0, -6.6, oak, null, { round: 0.03 });
-  w.box(2.5, 1.45, 0.06, 0, 0.72, -6.72, dark, null, { round: 0.02 }); w.box(0.3, 0.07, 0.24, 0.85, 0.42, -6.55, mat(0xf2f4f8, 'person', { rough: 0.3 }), null, { round: 0.02 });
+  props.livingRoom(w);
   w.screen = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.35), new THREE.MeshBasicMaterial({ map: screenTexture })); w.put(w.screen, 0, 1.445, -6.68);
-  w.box(0.9, 0.05, 0.5, 0, 0.36, -3.9, oak, null, { round: 0.02 }); for (const a of [-0.38, 0.38]) for (const b of [-0.18, 0.18]) w.cyl(0.02, 0.02, 0.36, a, 0, -3.9 + b, dark);
-  w.box(0.5, 1.9, 1.5, -3.65, 0, -4.8, oak); for (let i = 0; i < 26; i++) w.box(0.2, 0.2 + rnd() * 0.12, 0.04, -3.38, 0.25 + (i % 4) * 0.42, -5.4 + rnd() * 1.2, mat([0x9c3d3d, 0x3d6b9c, 0xc79a3f, 0x4c7d56, 0xe6e0d2][i % 5], 'neutral'));
-  w.cyl(0.02, 0.02, 1.55, 3.2, 0, -5.9, dark); w.cyl(0.3, 0.2, 0.32, 3.2, 1.5, -5.9, mat(0xffe2ab, 'person', { emissive: 0xffc870, emissiveIntensity: 1.2 }));
-  w.cyl(0.2, 0.27, 0.45, 3.3, 0, -1.6, mat(0xe8e2d6, 'neutral')); for (let i = 0; i < 6; i++) { const l = w.mesh(new THREE.SphereGeometry(0.34, 12, 8), mat(0x47794a, 'neutral', { rough: 1 }), 3.3 + Math.cos(i) * 0.18, 0.95 + (i % 3) * 0.2, -1.6 + Math.sin(i * 1.3) * 0.18); l.scale.set(0.38, 1, 0.5); l.rotation.set(Math.sin(i) * 0.6, i, 0); }
   w.spawn = { x: 0, z: -1.85, yaw: 0 }; w.bounds = [-4, 4, -7, 1];
   return w;
 }

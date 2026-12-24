@@ -76,7 +76,7 @@ tbody tr { border-top: 1px solid #ffffff2e; } thead th { color: var(--dim); } tb
 td { font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums; } td:last-child { color: var(--gold); }
 #note { font-size: 15px; color: var(--dim); line-height: 1.55; max-width: 480px; } .row { display: flex; gap: 12px; flex-wrap: wrap; }
 
-@media (max-width: 1040px) { #sub { width: auto; left: 32px; right: 32px; translate: none; bottom: 236px; } #hud.arcade #sub { left: 32px; width: auto; bottom: 44px; } }
+@media (max-width: 1040px) { #sub { width: auto; min-width: 0; left: 338px; right: 300px; translate: none; bottom: 36px; } #sub p, #sub .ar { font-size: 18px; } #hud.arcade #sub { left: 32px; width: auto; bottom: 44px; } }
 @media (max-height: 700px) { #title h1 { margin-bottom: 10px; } #first { margin: 14px 0 12px; } #chapters { gap: 4px; } #chapters button { min-height: 36px; padding: 4px 14px; } .credit { margin-top: 14px; } #sub p, #sub .ar { font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
 
