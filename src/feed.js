@@ -26,18 +26,18 @@ export class Feed {
     this.r = renderer; this.scene = scene; this.cam = new THREE.PerspectiveCamera(56, 16 / 9, 0.12, 60); this.clock = 0; this.rate = light ? 1 / 8 : 1 / 15;
     const o = { type: THREE.HalfFloatType, samples: light ? 0 : 4 }; this.view = new THREE.WebGLRenderTarget(light ? 384 : 576, light ? 216 : 324, o); this.depth = new THREE.WebGLRenderTarget(light ? 256 : 384, light ? 144 : 216, o);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { map: { value: null }, size: { value: new THREE.Vector2(1, 1) } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: RECT, depthTest: false, depthWrite: false }));
-    this.quad.frustumCulled = false; this.flat = new THREE.Scene(); this.flat.add(this.quad); this.sky = new THREE.Color(); this.keep = [new THREE.Color(), new THREE.Color()];
+    this.quad.frustumCulled = false; this.flat = new THREE.Scene(); this.flat.add(this.quad); this.deep = new THREE.Color(0.004, 0.01, 0.05);
   }
   aim(head, yaw, pitch, fov) { this.cam.position.copy(head); this.cam.rotation.set(pitch, yaw, 0, 'YXZ'); if (this.cam.fov !== fov) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); } this.cam.updateMatrixWorld(); }
 
   /** Renders the scene as a camera would see it: full daylight, without Adam himself. */
-  shoot(dt, hide, skyHex, withDepth) {
+  shoot(dt, hide, daylight, withDepth) {
     this.clock -= dt; if (this.clock > 0) return; this.clock = this.rate;
-    const { r, scene } = this, sight = U.uSight.value, shown = hide.visible, bg = scene.background, fog = scene.fog.color;
-    this.keep[0].copy(bg); this.keep[1].copy(fog); bg.setHex(skyHex); fog.copy(bg); hide.visible = false; U.uSight.value = 1; r.shadowMap.needsUpdate = true;
+    const { r, scene } = this, sight = U.uSight.value, shown = hide.visible;
+    daylight(1); hide.visible = false; U.uSight.value = 1; r.shadowMap.needsUpdate = true;
     r.setRenderTarget(this.view); r.render(scene, this.cam);
-    if (withDepth) { bg.setRGB(0.004, 0.01, 0.05); scene.overrideMaterial = DEPTH; r.setRenderTarget(this.depth); r.render(scene, this.cam); scene.overrideMaterial = null; }
-    r.setRenderTarget(null); hide.visible = shown; U.uSight.value = sight; bg.copy(this.keep[0]); fog.copy(this.keep[1]);
+    if (withDepth) { scene.background = this.deep; scene.overrideMaterial = DEPTH; r.setRenderTarget(this.depth); r.render(scene, this.cam); scene.overrideMaterial = null; }
+    r.setRenderTarget(null); hide.visible = shown; U.uSight.value = sight; daylight(sight);
   }
   /** Draws a finished picture under a transparent element of the page. */
   put(target, el) {

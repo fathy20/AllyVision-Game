@@ -7,6 +7,7 @@ async function make() {
   const r = await build({
     entryPoints: ['src/main.js'], bundle: true, minify: true, write: false,
     format: 'iife', target: 'es2022', legalComments: 'none',
+    loader: { '.bin': 'binary', '.webp': 'dataurl', '.hdr': 'binary' },
   });
   const [html, css] = await Promise.all([readFile('src/index.html', 'utf8'), readFile('src/style.css', 'utf8')]);
   const js = r.outputFiles[0].text.replaceAll('</script', '<\\/script');

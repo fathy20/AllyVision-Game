@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mat, U } from './perception.js';
-import { makePerson } from './people.js';
+import { makeHuman } from './human.js';
 import { L } from './text.js';
+import { building, makeCar, streetDetails, streetLamp, tree } from './city.js';
+import { surface } from './surfaces.js';
 
 const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
 
@@ -13,26 +15,9 @@ function canvasTex(w, h, draw, rx = 1, ry = 1) {
   return t;
 }
 const speckle = (x, w, h, n, a) => { for (let i = 0; i < n; i++) { x.fillStyle = `rgba(${rnd() > 0.5 ? '255,255,255' : '0,0,0'},${a * rnd()})`; x.fillRect(rnd() * w, rnd() * h, 2, 2); } };
-const paving = (rx, ry) => canvasTex(256, 256, (x, w, h) => {
-  x.fillStyle = '#b9b3a8'; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = `hsl(38 9% ${64 + rnd() * 9}%)`; x.fillRect(i * 64 + 1.5, j * 64 + 1.5, 61, 61); }
-  speckle(x, w, h, 1600, 0.09);
-}, rx, ry);
-const asphalt = (rx, ry) => canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#4a4d52'; x.fillRect(0, 0, w, h); speckle(x, w, h, 6000, 0.13); }, rx, ry);
 const wood = (rx, ry) => canvasTex(256, 256, (x, w, h) => {
   for (let i = 0; i < 4; i++) { x.fillStyle = `hsl(28 34% ${46 + rnd() * 8}%)`; x.fillRect(i * 64, 0, 63, h); x.fillStyle = 'rgba(0,0,0,.07)'; for (let k = 0; k < 14; k++) x.fillRect(i * 64 + rnd() * 62, 0, 1, h); }
 }, rx, ry);
-function facade(cols, floors, wallC) {
-  return canvasTex(cols * 48, floors * 64, (x, w, h) => {
-    x.fillStyle = wallC; x.fillRect(0, 0, w, h); speckle(x, w, h, w * h / 60, 0.07);
-    for (let i = 0; i < cols; i++) for (let j = 0; j < floors - 1; j++) {
-      const X = i * 48 + 11, Y = j * 64 + 12;
-      x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(X - 3, Y - 3, 32, 44);
-      const g = x.createLinearGradient(X, Y, X + 26, Y + 38); g.addColorStop(0, '#9cc3df'); g.addColorStop(1, rnd() > 0.7 ? '#e8c98d' : '#4d6b85');
-      x.fillStyle = g; x.fillRect(X, Y, 26, 38); x.fillStyle = 'rgba(255,255,255,.6)'; x.fillRect(X + 12, Y, 2, 38);
-    }
-  });
-}
 function sign(en, ar, bg = '#1f4fb8', fg = '#fff', w = 512, h = 160) {
   return canvasTex(w, h, (x) => {
     x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -44,7 +29,7 @@ function sign(en, ar, bg = '#1f4fb8', fg = '#fff', w = 512, h = 160) {
 export class World {
   constructor() {
     this.group = new THREE.Group(); this.col = []; this.movers = []; this.cues = []; this.path = []; this.spawn = { x: 0, z: 0, yaw: 0 };
-    this.sky = 0xa9cdec; this.indoor = false; this.range = 15; this.t = 0;
+    this.sky = 0xb9cad8; this.indoor = false; this.range = 15; this.t = 0;
   }
   put(o, x = 0, y = 0, z = 0, ry = 0) { o.position.set(x, y, z); o.rotation.y = ry; this.group.add(o); return o; }
   mesh(g, m, x, y, z, ry = 0, shadow = true) { const o = new THREE.Mesh(g, m); o.castShadow = shadow; o.receiveShadow = true; return this.put(o, x, y, z, ry); }
@@ -71,22 +56,16 @@ export class World {
     this.mesh(new THREE.CylinderGeometry(0.082, 0.122, 0.17, 24), white, x, 0.42, z);
     this.solid(x, 0, z, 0.42, 0.78, 0.42, L.cone, { shape: 'cone' });
   }
-  tree(x, z) {
-    const bark = mat(0x6b4f3a, 'neutral'), leaf = mat(0x5d8f45, 'neutral', { rough: 1 });
-    this.cyl(0.15, 0.1, 2.6, x, 0, z, bark, L.tree);
-    for (let i = 0; i < 6; i++) { const a = i * 1.05, r = i ? 0.62 : 0; this.mesh(new THREE.IcosahedronGeometry(0.72 + rnd() * 0.3, 2), leaf, x + Math.cos(a) * r, 3.1 + (i ? rnd() * 0.5 : 0.75), z + Math.sin(a) * r); }
-    this.mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 24), mat(0x5b4636, 'ground'), x, 0.012, z, 0, false);
-  }
-  person(x, z, yaw, o) { const p = makePerson(o); this.put(p.root, x, 0, z, yaw); return p; }
+  person(x, z, yaw, who) { const p = makeHuman(who); this.put(p.root, x, 0, z, yaw); this.movers.push((dt) => { if (!p.busy) p.walk(dt, 0); }); return p; }
   update(dt, player) { this.t += dt; for (const m of this.movers) m(dt, player, this.t); }
-  dispose() { this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isMesh && o.material.map) o.material.map.dispose(); }); }
+  dispose() { this.group.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); if (o.isMesh && o.material.map && !o.isSkinnedMesh) o.material.map.dispose(); }); }
 }
 
 const moveCol = (c, x, z, w, d) => { c.x0 = x - w / 2; c.x1 = x + w / 2; c.z0 = z - d / 2; c.z1 = z + d / 2; };
 
 /** Someone walking back and forth on a line. Waits politely if Adam is right in front. */
 function stroller(w, person, axis, a, b, fixed, speed, label) {
-  const c = w.solid(0, 0, 0, 0.5, 1.75, 0.5, label, { live: true });
+  const c = w.solid(0, 0, 0, 0.5, 1.75, 0.5, label, { live: true }); person.busy = true;
   let p = a, dir = Math.sign(b - a);
   w.movers.push((dt, pl) => {
     const x = axis === 'x' ? p : fixed, z = axis === 'z' ? p : fixed;
@@ -100,41 +79,31 @@ function stroller(w, person, axis, a, b, fixed, speed, label) {
   });
 }
 
-function car(color) {
-  const g = new THREE.Group(), body = mat(color, 'hazard', { rough: 0.28, metal: 0.35 }), glass = mat(0x1d2a36, 'neutral', { rough: 0.1, metal: 0.4 }), tyre = mat(0x17181b, 'neutral'), rim = mat(0xc4cad2, 'neutral', { metal: 0.7, rough: 0.3 });
-  const m = (geo, ma, x, y, z) => { const o = new THREE.Mesh(geo, ma); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
-  m(new RoundedBoxGeometry(1.76, 0.62, 4.2, 6, 0.2), body, 0, 0.62, 0);
-  m(new RoundedBoxGeometry(1.5, 0.58, 2.2, 6, 0.22), glass, 0, 1.12, 0.15); m(new RoundedBoxGeometry(1.42, 0.08, 1.6, 4, 0.03), body, 0, 1.4, 0.15);
-  for (const x of [-0.8, 0.8]) for (const z of [-1.3, 1.3]) { m(new THREE.CylinderGeometry(0.33, 0.33, 0.22, 28).rotateZ(Math.PI / 2), tyre, x, 0.33, z); m(new THREE.CylinderGeometry(0.19, 0.19, 0.235, 20).rotateZ(Math.PI / 2), rim, x, 0.33, z); }
-  const lamp = mat(0xfff3cf, 'person', { emissive: 0xffe9b0, emissiveIntensity: 1.5 }), tail = mat(0xb01c22, 'hazard', { emissive: 0xb01c22, emissiveIntensity: 0.8 });
-  for (const x of [-0.6, 0.6]) { m(new RoundedBoxGeometry(0.34, 0.14, 0.08, 3, 0.03), lamp, x, 0.68, -2.08); m(new RoundedBoxGeometry(0.34, 0.12, 0.08, 3, 0.03), tail, x, 0.7, 2.08); }
-  return g;
-}
-
 export function buildStreet() {
   const w = new World();
-  const curb = mat(0xd5d2ca, 'ground'), metal = mat(0x4b5563, 'neutral', { rough: 0.4, metal: 0.6 }), glassy = mat(0x6e93ad, 'wall', { rough: 0.12, metal: 0.4 });
+  const curb = mat(0xd5d2ca, 'ground'), metal = mat(0x4b5563, 'neutral', { rough: 0.4, metal: 0.6 });
   // Ground
   const plane = (W, D, x, y, z, m) => { const o = w.mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), m, x, y, z, 0, false); return o; };
-  plane(4.7, 70, 0, 0, -25, mat(0xffffff, 'ground', { map: paving(3, 44) })); plane(6.7, 90, 5.7, -0.1, -25, mat(0xffffff, 'ground', { map: asphalt(4, 50) })); plane(5, 70, 11.55, 0, -25, mat(0xffffff, 'ground', { map: paving(3, 44) }));
+const real = (W, D, x, y, z, name, tile, tint = 0xffffff) => { const g = new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), uv = g.attributes.uv; for (let n = 0; n < uv.count; n++) uv.setXY(n, uv.getX(n) * W / tile, uv.getY(n) * D / tile); return w.mesh(g, mat(tint, 'ground', { ...surface(name) }), x, y, z, 0, false); };
+  real(4.7, 70, 0, 0, -25, 'concrete_pavement', 2.2, 0xd8d2c8); real(6.7, 90, 5.7, -0.1, -25, 'asphalt_02', 2.6, 0xb4b4b8); real(5, 70, 11.55, 0, -25, 'concrete_pavement', 2.2, 0xd8d2c8);
   for (const [a, b] of [[10, -39.8], [-44.2, -60]]) for (const x of [2.35, 9.05]) w.mesh(new THREE.BoxGeometry(0.16, 0.14, a - b), curb, x, -0.03, (a + b) / 2, 0, false);
   const white = mat(0xf1f1ec, 'goal', { rough: 0.7 }), lane = mat(0xe8e4d8, 'ground');
   for (let i = 0; i < 7; i++) plane(0.52, 3.6, 2.95 + i * 0.92, -0.09, -42, white);
   for (let z = 8; z > -60; z -= 4) if (z > -39 || z < -46) plane(0.14, 2, 5.7, -0.09, z, lane);
 
   // Buildings, both sides
-  let z = 8; const tones = ['#c9a27e', '#b8c0c6', '#d9c7a4', '#a9786a', '#c4cbb8', '#cdb7a6', '#9fb0bf'];
+  let z = 8;
   for (let i = 0; z > -58; i++) {
-    const d = 7 + rnd() * 4, fl = 3 + Math.floor(rnd() * 3), h = fl * 3.2, cz = z - d / 2, cols = Math.round(d / 2);
-    w.box(7, h, d - 0.04, -5.85, 0, cz, mat(0xffffff, 'wall', { map: facade(cols, fl, tones[i % 7]) }), L.wall);
-    w.box(0.1, 2.1, d * 0.62, -2.32, 0.35, cz, glassy); w.box(0.5, 0.09, d * 0.74, -2.1, 2.75, cz, mat([0x9c2f2f, 0x23574e, 0x274a86, 0xb5792a][i % 4], 'neutral'));
-    if (cz > -36 || cz < -47) w.box(7, h + 2, d - 0.04, 17.4, 0, cz, mat(0xffffff, 'wall', { map: facade(cols, fl, tones[(i + 3) % 7]) }), L.wall);
-    z -= d;
+    const d = 7 + rnd() * 4, floors = 3 + Math.floor(rnd() * 3), z1 = z - d, cz = z - d / 2, home = z > 0 && z1 < 0;
+    building(w, { side: -1, z0: z, z1, floors, style: i % 5, shop: !home }); w.solid(-5.85, 0, cz, 7, floors * 3.2, d, L.wall);
+    if (cz > -36 || cz < -47) { building(w, { side: 1, z0: z, z1, floors: 3 + ((floors + i) % 3), style: (i + 3) % 5, shop: i % 3 !== 1 }); w.solid(17.4, 0, cz, 7, floors * 3.2, d, L.wall); }
+    z = z1;
   }
   // Office building across the road
-  w.box(7, 17, 11, 17.4, 0, -41.8, mat(0xffffff, 'wall', { map: facade(6, 6, '#8fa5bb') }), L.wall);
+  building(w, { side: 1, z0: -36.4, z1: -47.2, floors: 5, style: 2, shop: true }); w.solid(17.4, 0, -41.8, 7, 17, 11, L.wall);
   w.box(0.2, 2.6, 2.2, 13.85, 0, -42, mat(0x17314f, 'goal', { rough: 0.1, metal: 0.4 }));
-  w.mesh(new THREE.BoxGeometry(0.12, 0.75, 3), mat(0xffffff, 'goal', { map: sign('Nour Office', 'مكتب نور') }), 13.8, 3.1, -42);
+  w.mesh(new THREE.BoxGeometry(0.12, 0.75, 3), mat(0xffffff, 'goal', { map: sign('Nour Office', 'مكتب نور') }), 13.74, 3.1, -42);
+  streetDetails(w);
   // Home door
   w.box(0.12, 2.15, 1.05, -2.28, 0, 0, mat(0x7c4a2d, 'neutral', { rough: 0.6 }));
 
@@ -145,8 +114,8 @@ export function buildStreet() {
   const table = mat(0xe6dfd2, 'hazard', { rough: 0.5 }), chair = mat(0x8a5a36, 'hazard');
   w.cyl(0.42, 0.42, 0.05, -1.35, 0.72, -10, table); w.cyl(0.05, 0.04, 0.72, -1.35, 0, -10, metal); w.solid(-1.35, 0, -10, 0.84, 0.77, 0.84, L.table);
   for (const dz of [-0.85, 0.85]) { w.box(0.42, 0.05, 0.42, -1.35, 0.45, -10 + dz, chair, null, { round: 0.02 }); w.box(0.42, 0.5, 0.05, -1.35, 0.48, -10 + dz * 1.23, chair, null, { round: 0.02 }); w.solid(-1.35, 0, -10 + dz * 1.1, 0.44, 0.98, 0.5, L.chair); for (const a of [-0.17, 0.17]) for (const b of [-0.17, 0.17]) w.cyl(0.015, 0.015, 0.45, -1.35 + a, 0, -10 + dz + b, metal, null, { seg: 8 }); }
-  for (const pz of [-8.2, -20, -35.5]) { w.cyl(0.075, 0.05, 4.6, 1.85, 0, pz, metal, L.pole); w.box(0.9, 0.08, 0.24, 1.5, 4.55, pz, metal, null, { round: 0.03 }); w.cyl(0.13, 0.13, 0.2, 1.85, 0, pz, metal); }
-  w.tree(1.75, -13); w.tree(1.75, -31.2); w.tree(11.9, -20); w.tree(11.9, -31); w.tree(11.9, -8); w.tree(11.2, -50);
+  for (const pz of [-8.2, -20, -35.5]) { streetLamp(w, 1.85, pz); w.solid(1.85, 0, pz, 0.24, 4.6, 0.24, L.pole); }
+  for (const [x, tz] of [[1.75, -13], [1.75, -31.2], [11.9, -20], [11.9, -31], [11.9, -8], [11.2, -50]]) { tree(w, x, tz); w.solid(x, 0, tz, 0.34, 2.6, 0.34, L.tree); }
   // Road works: cones and barrier, pass on the left
   w.cone(-0.35, -15.8); w.cone(0.55, -15.5); w.cone(1.5, -15.8);
   for (const y of [0.5, 0.82]) for (let i = 0; i < 6; i++) w.box(0.4, 0.2, 0.05, -0.2 + i * 0.4, y, -17, i % 2 ? steel : mat(0xe2561b, 'hazard'));
@@ -195,7 +164,7 @@ export function buildStreet() {
   w.cars = [];
   const paint = [0xc8443a, 0x2f62b5, 0xe8e6df, 0x3a3f47, 0xd9a02e, 0x5f8f77];
   for (let i = 0; i < 6; i++) {
-    const dir = i < 3 ? -1 : 1, x = i < 3 ? 4.05 : 7.35, g = car(paint[i]);
+    const dir = i < 3 ? -1 : 1, x = i < 3 ? 4.05 : 7.35, g = makeCar(paint[i]);
     w.put(g, x, -0.1, 0, dir < 0 ? 0 : Math.PI);
     w.cars.push({ g, x, z: (i % 3) * 24 - 30 + (dir > 0 ? 9 : 0), dir, v: 8, col: w.solid(x, 0, 0, 1.8, 1.45, 4.2, L.car, { live: true }) });
   }
@@ -205,11 +174,11 @@ export function buildStreet() {
       for (const o of w.cars) if (o !== c && o.dir === c.dir) { const gap = (o.z - c.z) * c.dir - 6; if (gap > -5.9 && gap < free) free = gap; }
       const want = Math.min(8.5, Math.max(0, (free - 0.3) * 1.5)); c.v += Math.max(-14 * dt, Math.min(4 * dt, want - c.v)); c.v = Math.max(0, c.v);
       c.z += c.v * c.dir * dt; if (c.dir < 0 && c.z < -62) c.z = 16; if (c.dir > 0 && c.z > 16) c.z = -62;
-      c.g.position.z = c.z; moveCol(c.col, c.x, c.z, 1.8, 4.2);
+      c.g.position.z = c.z; for (const o of c.g.userData.wheels) o.rotation.x -= (c.v * dt) / 0.32; moveCol(c.col, c.x, c.z, 1.8, 4.2);
     }
   });
-  stroller(w, w.person(0, 0, 0, { coat: 0xb4553f, pants: 0x39455a, hair: 0x1c1512, bun: true }), 'z', -25.5, -39, 0.75, 1.0, L.person);
-  stroller(w, w.person(0, 0, 0, { coat: 0x4c6b52, hair: 0x6b5a48, skin: 0xe0ac86 }), 'z', -30, 4, 10.8, 1.2, L.person);
+  stroller(w, w.person(0, 0, 0, 'omar'), 'z', -25.5, -39, 0.75, 1.0, L.person);
+  stroller(w, w.person(0, 0, 0, 'karim'), 'z', -30, 4, 10.8, 1.2, L.person);
 
   w.path = [[0, 0], [-0.55, -3.6], [-0.65, -6.6], [0.25, -8.6], [0.3, -11.6], [-0.9, -14.2], [-1.25, -15.6], [-1.25, -19], [0.2, -20.4], [1.4, -21.7], [1.4, -24.4], [-0.3, -26.8], [-0.7, -29.4], [-0.4, -33.5], [0.2, -38], [0.6, -41.6], [2.2, -42], [9.6, -42], [12.6, -42]];
   w.bench = { x: -0.6, z: -33.6 }; w.door = { x: 12.4, z: -42 };
@@ -235,7 +204,7 @@ export function buildOffice() {
   wall(-7, -20, -1.6, -20); wall(1.6, -20, 7, -20); wall(-7, -20, -7, -30); wall(7, -20, 7, -30); wall(-7, -30, 7, -30);
   // Reception
   w.box(2.3, 1.05, 0.7, 3, 0, -3.2, oak, L.desk, { round: 0.04 }); w.box(2.4, 0.05, 0.8, 3, 1.05, -3.2, mat(0xf4f4f0, 'neutral', { rough: 0.3 }));
-  w.person(3, -4.1, Math.PI, { coat: 0x7a4f8c, hair: 0x1a1412, bun: true });
+  w.person(3, -4.1, Math.PI, 'salma');
   const plant = (x, z) => { w.cyl(0.2, 0.26, 0.45, x, 0, z, mat(0xe8e2d6, 'neutral'), L.plant); for (let i = 0; i < 7; i++) { const l = w.mesh(new THREE.SphereGeometry(0.3, 12, 8), mat(0x47794a, 'neutral', { rough: 1 }), x + Math.cos(i) * 0.17, 0.85 + (i % 3) * 0.17, z + Math.sin(i * 1.3) * 0.17); l.scale.set(0.4, 1, 0.5); l.rotation.set(Math.sin(i) * 0.6, i, Math.cos(i) * 0.6); } };
   plant(-4.3, -5.3); plant(6.3, -20.8); plant(-6.3, -29.3);
   w.box(0.85, 0.42, 2.1, -4.3, 0, -2, mat(0x3f6f8f, 'neutral'), L.sofa, { round: 0.1 }); w.box(0.25, 0.8, 2.1, -4.72, 0, -2, mat(0x3f6f8f, 'neutral'), null, { round: 0.1 });
@@ -264,8 +233,8 @@ export function buildOffice() {
     w.box(0.48, 0.07, 0.48, x, 0.44, z + 0.85, dark, null, { round: 0.03 }); w.box(0.46, 0.55, 0.06, x, 0.55, z + 1.1, dark, null, { round: 0.03 }); w.cyl(0.03, 0.03, 0.44, x, 0, z + 0.85, metal); if (!mine) w.solid(x, 0, z + 0.9, 0.5, 1.05, 0.55, L.chair);
   };
   station(-4.2, -23); station(-4.2, -27); station(4.2, -23); station(4.6, -28.2, true);
-  w.person(-4.2, -23.95, 0, { coat: 0x355c7d, hair: 0x2b2019 });
-  stroller(w, w.person(0, 0, 0, { coat: 0x2f6f6a, hair: 0x120e0c, skin: 0xa8714f }), 'x', -2.2, 2.0, -21.7, 0.8, L.colleague);
+  w.person(-4.2, -24.3, 0, 'karim');
+  stroller(w, w.person(0, 0, 0, 'omar'), 'x', -2.2, 2.0, -21.7, 0.8, L.colleague);
   w.spawn = { x: 0, z: -0.6, yaw: 0 };
   w.kitchen = { x: -5.1, z: -9.2 }; w.desk = { x: 4.1, z: -26.6 };
   w.path1 = [[0, -0.6], [0, -6.4], [-0.3, -8.4], [-0.9, -9.2], [-5.1, -9.2]];
