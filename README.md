@@ -47,4 +47,6 @@ npm run dev     # preview at http://localhost:5178
 npm run build   # writes AllyVision.html
 ```
 
+Ally's voice is recorded in `src/voices.js`. After changing what Ally says, run `pwsh voice/make-voice.ps1` on Windows to record it again.
+
 Built with [Three.js](https://threejs.org). SET497 Graduation Project 1, [allyvision.org](https://allyvision.org).

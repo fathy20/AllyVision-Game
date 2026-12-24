@@ -99,9 +99,9 @@ const wait = (s) => { const e = clock + s; return until(() => clock >= e); };
 function runWaits() { for (const w of [...waits]) { if (w.run !== run) { waits.delete(w); w.rej(new Stop()); } else if (w.f() || clock >= w.end) { waits.delete(w); w.res(); } } }
 const setText = (el, l, a = '.en', b = '.ar') => { el.querySelector(a).textContent = l ? l[0] : ''; el.querySelector(b).textContent = l ? l[1] : ''; };
 let subEnd = 0;
-function say(line, who = 'adam', hold) {
+function say(line, who = 'adam', hold, spoken = [line[0]]) {
   const d = hold ?? Math.max(2.3, 1.2 + line[0].length * 0.054), e = clock + d; skip = false;
-  setText($('#sub'), line); $('#sub').className = `${who} on`; subEnd = e + 0.25; if (who === 'device') A.speak(line[0]);
+  setText($('#sub'), line); $('#sub').className = `${who} on`; subEnd = e + 0.25; if (who === 'device') A.speak(spoken); else A.hush();
   const done = until(() => clock >= e || skip); done.catch(() => {}); return done; // leaving a chapter mid-sentence is fine
 }
 const goal = (l) => { setText($('#goal'), l); $('#goal').classList.toggle('off', !l); };
@@ -227,7 +227,8 @@ function objectTags() {
 }
 function ask() {
   const n = tac.near, d = n && Math.max(1, Math.round(n.d)), l = n?.c.label;
-  say(n ? [`${l[0]}, ${d} ${d > 1 ? 'metres' : 'metre'} ahead.`, `${l[1]} قدامك على بعد ${d} متر.`] : T.clear, 'device');
+  if (!n) { say(T.clear, 'device'); return; }
+  const far = `${d} ${d > 1 ? 'metres' : 'metre'} ahead.`; say([`${l[0]}, ${far}`, `${l[1]} قدامك على بعد ${d} متر.`], 'device', undefined, [`${l[0]},`, far]);
 }
 const cue = (list) => { for (const c of list) if (!c.done && Math.hypot(c.x - pl.x, c.z - pl.z) < c.r) { c.done = true; say(c.line, c.who || 'device'); } };
 const near = (p, r) => Math.hypot(p.x - pl.x, p.z - pl.z) < r;
@@ -350,7 +351,7 @@ const chapters = {
 };
 function go(n) {
   run++; runWaits(); G.ch = n; G.sight = 0; subEnd = 0; setText($('#sub'), null); $('#sub').classList.remove('on'); goal(null); $('#card').classList.remove('on'); $('#result').hidden = true; if (n) $('#title').classList.add('gone'); else document.exitPointerLock?.();
-  if (window.speechSynthesis) speechSynthesis.cancel(); for (const c of [...adam.root.children]) if (c !== adam.body && c !== adam.stick) c.removeFromParent(); pl.cup = false; keys.clear(); adam.root.position.y = 0;
+  A.hush(); for (const c of [...adam.root.children]) if (c !== adam.body && c !== adam.stick) c.removeFromParent(); pl.cup = false; keys.clear(); adam.root.position.y = 0;
   Promise.resolve(chapters[n]()).catch((e) => { if (!(e instanceof Stop)) { console.error(e); throw e; } });
 }
 

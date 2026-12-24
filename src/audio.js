@@ -1,4 +1,5 @@
-// All sound is synthesised, so the game needs no audio files.
+// Effects and music are synthesised; Ally's voice is recorded in voices.js.
+import { VOICES } from './voices.js';
 let ac, out, noiseBuf, amb, padGain; const engines = [];
 export const sound = { muted: false };
 
@@ -49,11 +50,15 @@ export function cars(list, head, yaw) {
   if (!list) for (const e of engines) e.g.gain.value = 0;
 }
 
-let voice;
-/** Speaks English with a voice installed on this computer. */
-export function speak(text) {
-  if (sound.muted || !window.speechSynthesis) return; const S = speechSynthesis;
-  voice ||= S.getVoices().find((v) => v.lang.startsWith('en') && v.localService && /zira|aria|jenny|samantha/i.test(v.name)) || S.getVoices().find((v) => v.lang.startsWith('en') && v.localService);
-  if (!voice) return; S.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; u.rate = 1.08; u.volume = 0.9; S.speak(u);
+const clips = new Map(); let turn = 0, talking = [];
+const clip = (text) => { if (!clips.has(text)) clips.set(text, ac.decodeAudioData(Uint8Array.from(atob(VOICES[text]), (c) => c.charCodeAt(0)).buffer)); return clips.get(text); };
+/** Stops Ally mid-sentence. */
+export function hush() { turn++; for (const s of talking) try { s.stop(); } catch { /* already finished */ } talking = []; }
+/** Ally speaks. The voice is recorded, because phone browsers often refuse to read text aloud. */
+export async function speak(parts) {
+  hush(); const mine = turn; if (!ac) return; const buffers = await Promise.all(parts.filter((t) => VOICES[t]).map(clip)); if (mine !== turn) return;
+  let t = ac.currentTime + 0.02; for (const b of buffers) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = 1.15; s.connect(g).connect(out); s.start(t); t += b.duration; talking.push(s); }
 }
-export function mute(m) { sound.muted = m; if (ac) sound.master.gain.value = m ? 0 : 0.8; if (m && window.speechSynthesis) speechSynthesis.cancel(); }
+export function mute(m) { sound.muted = m; if (ac) sound.master.gain.value = m ? 0 : 0.8; }
+// Phones pause sound when the game goes to the background.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ac?.resume(); });
