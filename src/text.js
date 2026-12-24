@@ -18,6 +18,7 @@ export const T = {
   // Goals
   g1: ['Reach the bench', 'اوصل للدكة'], g3: ['Walk to the bench, then on to work', 'امشي للدكة وكمّل للشغل'], g3b: ['Cross the road to the office', 'عدّي الشارع للمكتب'],
   g4a: ['Get a coffee from the kitchen', 'هات قهوة من المطبخ'], g4b: ['Take it to your desk', 'روح بيها على مكتبك'], g5: ['Fly through the gaps', 'عدّي من الفتحات'], g2: ['Hold E to put it together', 'اضغط E باستمرار عشان تركّبه'],
+  g2t: ['Hold the button to put it together', 'دوس على الزرار باستمرار عشان تركّبه'],
   // Chapter 1
   b1: ['I know this street by heart. The street keeps changing.', 'أنا حافظ الشارع ده. بس الشارع كل يوم بيتغير.'],
   b2: ['My cane finds what is on the ground, one step ahead.', 'العصاية بتعرّفني اللي على الأرض، خطوة واحدة قدامي.'],

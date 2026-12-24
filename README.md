@@ -24,6 +24,10 @@ Or download `AllyVision.html` and open it with a double-click. It is one file an
 | M | Mute | كتم الصوت |
 | Esc | Chapters | الفصول |
 
+On a phone or tablet: left thumb walks, right thumb looks around, and buttons do the rest. Works upright or sideways.
+
+على الموبايل: الإبهام الشمال للمشي، واليمين للف، والباقي بالزراير. شغالة بالطول وبالعرض.
+
 ## Chapters
 
 1. Before: the street with a cane only

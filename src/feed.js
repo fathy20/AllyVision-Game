@@ -22,9 +22,9 @@ const DEPTH = new THREE.ShaderMaterial({
 });
 
 export class Feed {
-  constructor(renderer, scene) {
-    this.r = renderer; this.scene = scene; this.cam = new THREE.PerspectiveCamera(56, 16 / 9, 0.12, 60); this.clock = 0; this.rate = 1 / 15;
-    const o = { type: THREE.HalfFloatType, samples: 4 }; this.view = new THREE.WebGLRenderTarget(576, 324, o); this.depth = new THREE.WebGLRenderTarget(384, 216, o);
+  constructor(renderer, scene, light = false) { // light: fewer, smaller pictures for phones
+    this.r = renderer; this.scene = scene; this.cam = new THREE.PerspectiveCamera(56, 16 / 9, 0.12, 60); this.clock = 0; this.rate = light ? 1 / 8 : 1 / 15;
+    const o = { type: THREE.HalfFloatType, samples: light ? 0 : 4 }; this.view = new THREE.WebGLRenderTarget(light ? 384 : 576, light ? 216 : 324, o); this.depth = new THREE.WebGLRenderTarget(light ? 256 : 384, light ? 144 : 216, o);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { map: { value: null }, size: { value: new THREE.Vector2(1, 1) } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: RECT, depthTest: false, depthWrite: false }));
     this.quad.frustumCulled = false; this.flat = new THREE.Scene(); this.flat.add(this.quad); this.sky = new THREE.Color(); this.keep = [new THREE.Color(), new THREE.Color()];
   }
